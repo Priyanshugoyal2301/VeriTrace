@@ -1,0 +1,15 @@
+name: Keep demo awake
+
+# Render's free tier sleeps after ~15 minutes idle; a health ping
+# every 10 minutes keeps the live demo responsive for reviewers.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping health endpoint
+        run: curl -fsS --max-time 60 https://veritrace-c9mj.onrender.com/health
