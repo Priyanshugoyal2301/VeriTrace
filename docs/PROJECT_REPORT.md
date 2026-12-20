@@ -84,10 +84,14 @@ the review. VeriTrace is built to exactly that shape
   comparison), per-IP rate limiting, request-size caps, security
   headers (CSP, X-Frame-Options, nosniff), path-traversal guard on
   static files, XSS escaping on all rendered API output.
-- **Optional LLM layer:** an OpenAI-compatible endpoint (e.g. Adaption)
-  can rephrase grounded answers, gated by citation coverage — if the
-  rephrasing drops citations, the extractive answer is used instead.
-  Off by default; the system is fully functional without it.
+- **Adaption Labs LLM layer (live):** ProjectBrain answers are
+  rephrased by Adaption's `qwen3.5-397b` model through
+  `api.prod.adaptionlabs.ai/api/v1` (chat completions, Responses API
+  fallback), gated by citation coverage — if the rephrasing drops
+  citations, the extractive answer is used instead. Verified live
+  2026-12-20: fluid cited answer, `/api/llm/status` last_error null.
+  Account created through the 3SVK Season 4 referral (1,000 credits).
+  The system remains fully functional without a key.
 - **Deployment:** one Render web service serving API + frontend;
   Docker image included; health endpoint for platform checks.
 
@@ -174,8 +178,7 @@ classifier accuracy is a small-data baseline; audit log is a local
 file, not yet a replicated store; no multi-user accounts yet.
 Roadmap: PDF submittal ingestion with table extraction, transformer
 classifier and embedding retrieval hybridised with BM25, Postgres
-persistence, role-based review workflow with sign-off, Adaption LLM
-layer enabled for answer rephrasing.
+persistence, role-based review workflow with sign-off.
 
 ## Author
 
