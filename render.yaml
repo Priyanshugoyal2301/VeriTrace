@@ -1,0 +1,24 @@
+# Render blueprint: one free web service serving UI + API.
+# Deploy: Render dashboard -> New -> Blueprint -> this repository,
+# or New -> Web Service -> public Git URL of this repo.
+services:
+  - type: web
+    name: veritrace
+    runtime: python
+    plan: free
+    buildCommand: "true"   # zero dependencies, nothing to build
+    startCommand: "python -m veritrace serve"
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.3"
+      # Optional: set to protect write endpoints with X-API-Key.
+      # - key: VERITRACE_API_KEY
+      #   sync: false
+      # Optional Adaption / LLM rephrasing layer:
+      # - key: ADAPTION_API_KEY
+      #   sync: false
+      # - key: LLM_BASE_URL
+      #   sync: false
+      # - key: LLM_MODEL
+      #   sync: false
