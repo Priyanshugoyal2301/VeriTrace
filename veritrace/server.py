@@ -109,7 +109,9 @@ def make_handler(app: VeriTrace, limiter: RateLimiter | None = None):
             if not self._gate():
                 return
             path = self.path.split("?")[0]
-            if path == "/api/documents":
+            if path == "/api/llm/status":
+                self._send(200, rephraser.status())
+            elif path == "/api/documents":
                 self._send(200, {"documents": app.list_documents()})
             elif path == "/api/specs":
                 self._send(200, {"specs": app.list_specs()})
