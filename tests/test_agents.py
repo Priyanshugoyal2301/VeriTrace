@@ -94,3 +94,30 @@ class TestOtherAgents(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestDocumentsApi(unittest.TestCase):
+    def setUp(self):
+        self.app = VeriTrace()
+        self.app.load_seed_data()
+
+    def test_add_document_is_live_and_audited(self):
+        before = len(self.app.list_documents())
+        added = self.app.add_document(
+            "Chiller sequencing note", "Commissioning plan",
+            "Chillers stage on at 70 percent load with lead-lag rotation weekly.")
+        self.assertEqual(added["documents"], before + 1)
+        result = self.app.brain.ask("When do chillers stage on?")
+        self.assertTrue(result["grounded"])
+        self.assertEqual(result["citations"][0]["doc_id"], added["doc_id"])
+        self.assertTrue(self.app.verify_audit()["chain_valid"])
+
+    def test_add_document_requires_title_and_text(self):
+        with self.assertRaises(ValueError):
+            self.app.add_document("", "src", "text")
+        with self.assertRaises(ValueError):
+            self.app.add_document("title", "src", "  ")
+
+    def test_list_specs_covers_all_equipment(self):
+        equipment = {s["equipment"] for s in self.app.list_specs()}
+        self.assertEqual(equipment, {"UPS", "GEN", "CRAH", "PDU", "BAT"})
