@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>About &amp; Research — VeriTrace</title>
+<link rel="stylesheet" href="assets/app.css">
+<script src="assets/app.js"></script>
+</head>
+<body>
+<header class="nav" id="site-nav"></header>
+<main class="wrap">
+  <div class="eyebrow">About · Research</div>
+  <h1>Trustworthy retrieval for<br><span class="accent">compliance-heavy engineering.</span></h1>
+  <p class="lede"><b>Research question:</b> can citation grounding plus a
+  tamper-evident audit trail make multi-agent retrieval trustworthy enough for
+  workflows where a wrong answer ships non-compliant equipment to site —
+  without giving up interactive latency? VeriTrace is the testbed, built so
+  the question can be answered with evidence instead of assertion.</p>
+
+  <section class="block">
+    <h2>Architecture</h2>
+    <div class="flow">
+      <div class="step"><b>Web UI</b><span>Multi-page frontend, same origin, no build step.</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><b>Orchestrator</b><span>Routes tasks to agents; audits every routing decision.</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><b>Five agents</b><span>SpecGuard · ScheduleSentry · SupplyChainEye · CommissioningCopilot · ProjectBrain.</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><b>Retrieval core</b><span>Incremental BM25; live documents; citations on every result.</span></div>
+      <div class="arrow">→</div>
+      <div class="step"><b>Audit log</b><span>SHA-256 hash-chained JSONL; verification locates tampering.</span></div>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <dl class="kv">
+        <dt>Backend</dt><dd>Python 3.10+ standard library only — zero third-party dependencies, one-command run</dd>
+        <dt>Frontend</dt><dd>Vanilla HTML/CSS/JS, served by the same service; no CDN, works offline</dd>
+        <dt>Retrieval</dt><dd>BM25 with incremental document frequencies; top-3 citations per answer</dd>
+        <dt>Optional LLM layer</dt><dd>Adaption / OpenAI-compatible rephrasing, constrained to cited evidence and rejected if citations drop</dd>
+        <dt>Deployment</dt><dd>Render web service + Dockerfile; <code>/health</code> for platform checks</dd>
+      </dl>
+    </div>
+  </section>
+
+  <section class="block">
+    <h2>Design decisions</h2>
+    <div class="grid c2">
+      <div class="card"><h3>Grounding over fluency</h3>
+        <p>ProjectBrain is extractive by design: the answer <i>is</i> the cited
+        evidence. A language model may rephrase on top, but it can never invent
+        a claim the corpus does not support — and ungrounded questions get an
+        explicit refusal.</p></div>
+      <div class="card"><h3>Audit everything, hash-chain it</h3>
+        <p>Each entry stores the previous entry's SHA-256. Editing, deleting or
+        reordering history breaks the chain, and verification reports the exact
+        sequence number. Tampering and deletion are both unit-tested.</p></div>
+      <div class="card"><h3>Live corpus</h3>
+        <p>The index updates incrementally — a document added mid-stream is
+        searchable immediately, with document frequencies maintained in
+        O(document). Streaming retrieval in miniature.</p></div>
+      <div class="card"><h3>Zero dependencies as a feature</h3>
+        <p>Reviewers run the exact code that produced the published numbers, on
+        any machine with Python, with no environment to break and no
+        supply-chain surface.</p></div>
+    </div>
+  </section>
+
+  <section class="block split">
+    <div class="card">
+      <h2>Security summary</h2>
+      <p>API-key auth on write endpoints (constant-time comparison), per-IP
+      rate limiting, 256&nbsp;KB body cap, strict JSON validation, CSP and
+      hardening headers, XSS-safe rendering throughout this UI, non-root
+      Docker image, secrets only via environment. Full threat model in
+      <code>docs/SECURITY.md</code> in the repository.</p>
+      <h2 style="margin-top:22px">Limitations, honestly</h2>
+      <p>Seed corpus is small and synthetic (12 specs, 12 documents). Retrieval
+      is lexical BM25; semantic embeddings are the roadmap. ScheduleSentry is a
+      deterministic scoring model, not a trained forecaster — explicit and
+      auditable by design. No user accounts/RBAC yet; this is a research
+      prototype, not production SaaS.</p>
+    </div>
+    <div class="card">
+      <h2>Roadmap</h2>
+      <p><b>1.</b> Hybrid retrieval — BM25 + embeddings + reciprocal rank fusion.</p>
+      <p><b>2.</b> LLM rephrasing with citation-coverage checks before release.</p>
+      <p><b>3.</b> PDF/DWG spec ingestion; graph database for the supplier network.</p>
+      <p><b>4.</b> Managed audit store with WORM retention; multi-project tenancy.</p>
+      <h2 style="margin-top:22px">Evidence</h2>
+      <p>24 unit tests (agents, retrieval, audit tamper/deletion, auth, rate
+      limiting), a reproducible benchmark script, and a worked example you can
+      rerun from the <a href="specguard.html">SpecGuard page</a> in seconds.</p>
+    </div>
+  </section>
+
+  <section class="block card">
+    <div class="eyebrow">Author</div>
+    <h2>Priyanshu Goyal</h2>
+    <p>B.Tech CSE (AI &amp; ML), SRM Institute of Science and Technology,
+    Chennai — CGPA 9.59. Software Development Intern at DRDO ISSA, where he
+    built BlastScope, offline semantic search over 1,800+ pages of defence
+    documentation. Data Analytics Intern at the National Informatics Centre
+    (NIC), Delhi. Winner of Layer 4.0 and AGENTIC VERSE; NASA Space Apps 2025
+    Global Nominee.</p>
+    <p>VeriTrace extends two earlier builds — <b>AEGIS-EPC</b> (multi-agent AI
+    for data-centre EPC construction) and <b>prism</b> (streaming live RAG) —
+    and was developed for the 3SVK National Research &amp; Cloud Innovation
+    Challenge Season 4, Team MahaDevs (ID 118).</p>
+    <div class="chips">
+      <span class="chip">SRM IST · CSE (AI &amp; ML)</span>
+      <span class="chip">DRDO ISSA</span>
+      <span class="chip">NIC Delhi</span>
+      <span class="chip">Layer 4.0 winner</span>
+      <span class="chip">AGENTIC VERSE winner</span>
+      <span class="chip">NASA Space Apps 2025 Global Nominee</span>
+    </div>
+  </section>
+</main>
+<footer id="site-footer"></footer>
+</body>
+</html>

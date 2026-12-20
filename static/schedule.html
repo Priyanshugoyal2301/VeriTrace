@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScheduleSentry — VeriTrace</title>
+<link rel="stylesheet" href="assets/app.css">
+<script src="assets/app.js"></script>
+</head>
+<body>
+<header class="nav" id="site-nav"></header>
+<main class="wrap">
+  <div class="eyebrow">Agent · ScheduleSentry</div>
+  <h1>Slip risk, <span class="accent">scored with reasons.</span></h1>
+  <p class="lede">Edit the activity list, then assess. Risk combines remaining
+  float, progress lag against plan, and procurement status — a deterministic,
+  auditable model where every flag explains itself.</p>
+
+  <section class="block card">
+    <h2>Activities</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th style="min-width:210px">Activity</th><th>Float (days)</th>
+      <th>Planned %</th><th>Actual %</th><th>Procurement</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+    <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap">
+      <button id="assess-btn">Assess slip risk</button>
+      <button id="add-btn" class="ghost">+ Add activity</button>
+      <button id="reset-btn" class="ghost">Reset sample data</button>
+    </div>
+    <div id="out" style="margin-top:18px"></div>
+  </section>
+
+  <section class="block card">
+    <h2>How the score works</h2>
+    <div class="grid c3">
+      <p><b>Float.</b> Zero float = on the critical path (+0.50). Five days or
+      less is low float (+0.30).</p>
+      <p><b>Progress lag.</b> More than 20 points behind plan (+0.30);
+      more than 10 (+0.15).</p>
+      <p><b>Procurement.</b> Delayed or not ordered (+0.20). Score ≥ 0.60 is
+      high risk, ≥ 0.30 medium.</p>
+    </div>
+  </section>
+</main>
+<footer id="site-footer"></footer>
+<script>
+var SAMPLE = [
+  { name: "UPS installation Hall A", float_days: 0, planned_pct: 80, actual_pct: 55, procurement: "delayed" },
+  { name: "Generator delivery", float_days: 3, planned_pct: 100, actual_pct: 70, procurement: "delayed" },
+  { name: "CRAH commissioning", float_days: 12, planned_pct: 40, actual_pct: 38, procurement: "delivered" },
+  { name: "PDU energisation", float_days: 6, planned_pct: 60, actual_pct: 45, procurement: "ordered" },
+  { name: "Battery room fit-out", float_days: 20, planned_pct: 30, actual_pct: 32, procurement: "delivered" }
+];
+var PROCUREMENT = ["delivered", "ordered", "delayed", "not_ordered"];
+
+function rowHTML(a) {
+  var options = PROCUREMENT.map(function (p) {
+    return '<option value="' + p + '"' + (p === a.procurement ? " selected" : "") +
+      ">" + p.replace("_", " ") + "</option>";
+  }).join("");
+  return "<tr>" +
+    '<td><input data-f="name" type="text" value="' + VT.esc(a.name) + '"></td>' +
+    '<td><input data-f="float_days" type="number" step="any" value="' + VT.esc(a.float_days) + '"></td>' +
+    '<td><input data-f="planned_pct" type="number" step="any" value="' + VT.esc(a.planned_pct) + '"></td>' +
+    '<td><input data-f="actual_pct" type="number" step="any" value="' + VT.esc(a.actual_pct) + '"></td>' +
+    '<td><select data-f="procurement">' + options + "</select></td>" +
+    '<td><button class="small danger" type="button" onclick="this.closest(\'tr\').remove()">Remove</button></td></tr>';
+}
+
+function renderRows(data) {
+  document.getElementById("rows").innerHTML = data.map(rowHTML).join("");
+}
+
+function collect() {
+  var activities = [];
+  document.querySelectorAll("#rows tr").forEach(function (tr) {
+    var a = {};
+    tr.querySelectorAll("[data-f]").forEach(function (input) {
+      var f = input.getAttribute("data-f");
+      a[f] = f === "name" || f === "procurement"
+        ? input.value.trim() : parseFloat(input.value) || 0;
+    });
+    if (a.name) activities.push(a);
+  });
+  return activities;
+}
+
+document.addEventListener("DOMContentLoaded", function () {
+  renderRows(SAMPLE);
+  document.getElementById("add-btn").addEventListener("click", function () {
+    document.getElementById("rows").insertAdjacentHTML("beforeend", rowHTML(
+      { name: "", float_days: 5, planned_pct: 50, actual_pct: 50, procurement: "ordered" }));
+  });
+  document.getElementById("reset-btn").addEventListener("click", function () {
+    renderRows(SAMPLE);
+    document.getElementById("out").innerHTML = "";
+  });
+  document.getElementById("assess-btn").addEventListener("click", assess);
+});
+
+async function assess() {
+  var out = document.getElementById("out");
+  var btn = document.getElementById("assess-btn");
+  var activities = collect();
+  if (!activities.length) {
+    VT.showError(out, new Error("Add at least one named activity."));
+    return;
+  }
+  btn.disabled = true; VT.setLoading(out, "Scoring slip risk…");
+  try {
+    var d = await VT.postJSON("/agents/schedule/assess", { activities: activities });
+    var high = d.activities.filter(function (a) { return a.risk_level === "high"; }).length;
+    var html = high
+      ? '<div class="banner bad">⚠ <b>' + high + " high-risk activit" +
+        (high === 1 ? "y" : "ies") + "</b> — recovery planning needed this week.</div>"
+      : '<div class="banner ok">✓ No high-risk activities.</div>';
+    html += '<div class="table-wrap"><table><thead><tr><th>Activity</th>' +
+      '<th style="min-width:190px">Risk score</th><th>Level</th><th>Reasons</th></tr></thead><tbody>';
+    d.activities.forEach(function (a) {
+      var pct = Math.round(a.risk_score * 100);
+      html += "<tr><td><b>" + VT.esc(a.activity) + '</b></td><td><div style="display:flex;gap:10px;align-items:center">' +
+        '<span class="bar" style="flex:1"><i class="' + VT.esc(a.risk_level) +
+        '" style="width:' + pct + '%"></i></span><span class="mono">' +
+        VT.esc(a.risk_score.toFixed(2)) + "</span></div></td><td>" +
+        VT.pill(a.risk_level) + "</td><td>" +
+        (a.reasons.length ? a.reasons.map(VT.esc).join("; ")
+                          : '<span class="muted">on track</span>') +
+        "</td></tr>";
+    });
+    html += "</tbody></table></div>" + VT.evidenceLine(d.evidence_hash);
+    out.innerHTML = html;
+  } catch (e) {
+    VT.showError(out, e);
+  } finally { btn.disabled = false; }
+}
+</script>
+</body>
+</html>

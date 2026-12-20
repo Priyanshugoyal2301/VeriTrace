@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CommissioningCopilot — VeriTrace</title>
+<link rel="stylesheet" href="assets/app.css">
+<script src="assets/app.js"></script>
+</head>
+<body>
+<header class="nav" id="site-nav"></header>
+<main class="wrap">
+  <div class="eyebrow">Agent · CommissioningCopilot</div>
+  <h1>Test sequences from specs,<br><span class="accent">critical checks first.</span></h1>
+  <p class="lede">Integrated systems testing should discover show-stoppers
+  before it polishes details. CommissioningCopilot orders each equipment
+  type's spec checks by severity and states what happens on failure.</p>
+
+  <section class="block card">
+    <div class="form-grid">
+      <label>Equipment type
+        <select id="equipment">
+          <option value="UPS">UPS — uninterruptible power supply</option>
+          <option value="GEN">GEN — generator</option>
+          <option value="CRAH">CRAH — cooling unit</option>
+          <option value="PDU">PDU — power distribution</option>
+          <option value="BAT">BAT — battery</option>
+        </select>
+      </label>
+      <label>&nbsp;<button id="seq-btn" style="width:100%">Build test sequence</button></label>
+    </div>
+    <div id="out" style="margin-top:10px"></div>
+  </section>
+</main>
+<footer id="site-footer"></footer>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  document.getElementById("seq-btn").addEventListener("click", build);
+  document.getElementById("equipment").addEventListener("change", build);
+  build();
+});
+
+async function build() {
+  var out = document.getElementById("out");
+  var btn = document.getElementById("seq-btn");
+  var equipment = document.getElementById("equipment").value;
+  btn.disabled = true; VT.setLoading(out, "Sequencing tests for " + equipment + "…");
+  try {
+    var d = await VT.postJSON("/api/commissioning", { equipment: equipment });
+    if (!d.steps.length) {
+      out.innerHTML = '<div class="banner warn">No specs loaded for ' +
+        VT.esc(equipment) + " yet — load specs via SpecGuard first.</div>";
+      return;
+    }
+    var html = '<p class="muted">' + d.steps.length + " test step(s) for <b>" +
+      VT.esc(d.equipment) + "</b>, ordered critical → major → minor.</p>";
+    html += '<div class="timeline">';
+    d.steps.forEach(function (s) {
+      html += '<div class="t-step ' + VT.esc(s.severity) + '">' +
+        "<h3>Step " + VT.esc(s.step) + " — " + VT.esc(s.test) + " " +
+        VT.pill(s.severity) + "</h3>" +
+        '<p class="small" style="margin:0"><span class="mono">' + VT.esc(s.spec_id) +
+        "</span> · " + VT.esc(s.citation) + " · on fail: <b>" +
+        VT.esc(s.on_fail) + "</b></p></div>";
+    });
+    html += "</div>" + VT.evidenceLine(d.evidence_hash);
+    out.innerHTML = html;
+  } catch (e) {
+    VT.showError(out, e);
+  } finally { btn.disabled = false; }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpecGuard — VeriTrace</title>
+<link rel="stylesheet" href="assets/app.css">
+<script src="assets/app.js"></script>
+</head>
+<body>
+<header class="nav" id="site-nav"></header>
+<main class="wrap">
+  <div class="eyebrow">Agent · SpecGuard</div>
+  <h1>Submittal compliance,<br><span class="accent">checked parameter by parameter.</span></h1>
+  <p class="lede">Pick an equipment type — the form is built from the live spec
+  corpus. Every parameter is compared with its requirement and citation;
+  missing values are flagged, and a critical failure blocks dispatch.</p>
+
+  <section class="block card">
+    <div class="form-grid">
+      <label>Equipment type
+        <select id="equipment">
+          <option value="UPS">UPS — uninterruptible power supply</option>
+          <option value="GEN">GEN — generator</option>
+          <option value="CRAH">CRAH — cooling unit</option>
+          <option value="PDU">PDU — power distribution</option>
+          <option value="BAT">BAT — battery</option>
+        </select>
+      </label>
+      <label>Equipment tag <input id="tag" type="text" value="UPS-A1"></label>
+      <label>Vendor <input id="vendor" type="text" value="VendorCo"></label>
+      <label>Submittal ID <input id="sub-id" type="text" value="SUB-UPS-001"></label>
+      <label>Received on <input id="received" type="date"></label>
+    </div>
+    <h3 style="margin-top:10px">Submitted parameters</h3>
+    <div class="form-grid" id="params">
+      <p class="muted"><span class="spinner"></span>Loading specs…</p>
+    </div>
+    <button id="check-btn">Run compliance check</button>
+    <button id="demo-btn" class="ghost">Load the THDi worked example</button>
+    <div id="check-out" style="margin-top:18px"></div>
+  </section>
+</main>
+<footer id="site-footer"></footer>
+<script>
+var ALL_SPECS = [];
+var TAGS = { UPS: "UPS-A1", GEN: "GEN-1", CRAH: "CRAH-1", PDU: "PDU-1", BAT: "BAT-1" };
+var DEMO = { battery_runtime_min: 12, thdi_pct: 8, efficiency_pct: 96.5,
+             output_voltage_deviation_pct: 0.8 };
+
+document.addEventListener("DOMContentLoaded", async function () {
+  document.getElementById("received").value =
+    new Date().toISOString().slice(0, 10);
+  document.getElementById("equipment").addEventListener("change", buildForm);
+  document.getElementById("check-btn").addEventListener("click", runCheck);
+  document.getElementById("demo-btn").addEventListener("click", loadDemo);
+  try {
+    var d = await VT.getJSON("/api/specs");
+    ALL_SPECS = d.specs || [];
+    buildForm();
+    loadDemo();
+  } catch (e) {
+    VT.showError(document.getElementById("params"), e);
+  }
+});
+
+function specsFor(eq) {
+  return ALL_SPECS.filter(function (s) { return s.equipment === eq; });
+}
+
+function buildForm() {
+  var eq = document.getElementById("equipment").value;
+  document.getElementById("tag").value = TAGS[eq] || eq + "-1";
+  var specs = specsFor(eq);
+  var box = document.getElementById("params");
+  if (!specs.length) {
+    box.innerHTML = '<p class="muted">No specs loaded for ' + VT.esc(eq) + " yet.</p>";
+    return;
+  }
+  box.innerHTML = specs.map(function (s) {
+    return "<label>" + VT.esc(s.parameter) +
+      ' <span class="hint">required ' + VT.esc(s.operator) + " " +
+      VT.esc(s.threshold) + " " + VT.esc(s.unit) + " · " +
+      VT.esc(s.severity) + " · " + VT.esc(s.citation) + "</span>" +
+      '<input type="number" step="any" data-param="' + VT.esc(s.parameter) +
+      '" placeholder="leave blank = missing"></label>';
+  }).join("");
+}
+
+function loadDemo() {
+  document.getElementById("equipment").value = "UPS";
+  buildForm();
+  document.querySelectorAll("#params input[data-param]").forEach(function (input) {
+    var v = DEMO[input.getAttribute("data-param")];
+    input.value = v == null ? "" : v;
+  });
+}
+
+async function runCheck() {
+  var out = document.getElementById("check-out");
+  var btn = document.getElementById("check-btn");
+  var parameters = {};
+  document.querySelectorAll("#params input[data-param]").forEach(function (input) {
+    if (input.value !== "") {
+      parameters[input.getAttribute("data-param")] = parseFloat(input.value);
+    }
+  });
+  var payload = {
+    submittal_id: document.getElementById("sub-id").value.trim() || "SUB-001",
+    equipment_tag: document.getElementById("tag").value.trim(),
+    vendor: document.getElementById("vendor").value.trim() || "Vendor",
+    received_on: document.getElementById("received").value,
+    parameters: parameters
+  };
+  btn.disabled = true; VT.setLoading(out, "Checking against the spec corpus…");
+  try {
+    var d = await VT.postJSON("/agents/specguard/check", payload);
+    var s = d.summary;
+    var html = s.block_dispatch
+      ? '<div class="banner bad">⛔ <b>Dispatch BLOCKED</b> — ' +
+        VT.esc(s.critical_failures) + " critical failure(s). Equipment must not ship.</div>"
+      : '<div class="banner ok">✓ <b>Dispatch not blocked</b> — no critical failures. ' +
+        "Deviations below are recorded in the audit chain.</div>";
+    html += '<p class="muted">' + VT.esc(s.total) + " specs checked · " +
+      Object.keys(s.by_status).map(function (k) {
+        return VT.esc(s.by_status[k]) + " " + VT.esc(k);
+      }).join(" · ") + "</p>";
+    html += '<div class="table-wrap"><table><thead><tr><th>Spec</th><th>Parameter</th>' +
+      "<th>Requirement</th><th>Submitted</th><th>Status</th><th>Severity</th>" +
+      "<th>Citation</th><th>Evidence</th></tr></thead><tbody>";
+    d.findings.forEach(function (f) {
+      html += "<tr><td class='mono'>" + VT.esc(f.spec_id) + "</td><td>" +
+        VT.esc(f.parameter) + "</td><td>" + VT.esc(f.requirement) + "</td><td>" +
+        (f.submitted == null ? '<span class="muted">missing</span>' : VT.esc(f.submitted)) +
+        "</td><td>" + VT.pill(f.status) + "</td><td>" +
+        (f.severity ? VT.pill(f.severity) : '<span class="muted">—</span>') +
+        "</td><td>" + VT.esc(f.citation) + '</td><td class="mono" title="' +
+        VT.esc(f.evidence_hash || "") + '">' + VT.esc(VT.truncHash(f.evidence_hash, 12)) +
+        "</td></tr>";
+    });
+    html += "</tbody></table></div>";
+    html += '<p class="small muted" style="margin-top:12px">Each finding is hash-chained. ' +
+      '<a href="audit.html">Inspect the audit chain →</a></p>';
+    out.innerHTML = html;
+  } catch (e) {
+    VT.showError(out, e);
+  } finally { btn.disabled = false; }
+}
+</script>
+</body>
+</html>
