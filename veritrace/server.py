@@ -29,6 +29,13 @@ from .orchestrator import VeriTrace
 from .security import RateLimiter, api_key_ok, auth_required_for
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+PAGES = {"": "index.html", "brain": "brain.html", "specguard": "specguard.html",
+         "schedule": "schedule.html", "supply": "supply.html",
+         "commissioning": "commissioning.html", "audit": "audit.html",
+         "documents": "documents.html", "about": "about.html"}
+CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css",
+                 ".js": "text/javascript", ".svg": "image/svg+xml",
+                 ".png": "image/png", ".ico": "image/x-icon"}
 MAX_BODY = 256 * 1024
 
 
@@ -84,22 +91,47 @@ def make_handler(app: VeriTrace, limiter: RateLimiter | None = None):
             return parsed
 
         # ------------------------------------------------------------ routes
+        def _static(self, relative: str) -> bool:
+            target = (STATIC_DIR / relative).resolve()
+            if STATIC_DIR.resolve() not in target.parents or not target.is_file():
+                return False
+            body = target.read_bytes()
+            self._headers(200, CONTENT_TYPES.get(target.suffix,
+                                                 "application/octet-stream"),
+                          len(body))
+            self.wfile.write(body)
+            return True
+
         def do_GET(self):  # noqa: N802 (stdlib naming)
             if not self._gate():
                 return
-            if self.path in ("/", "/index.html"):
-                page = (STATIC_DIR / "index.html").read_bytes()
-                self._headers(200, "text/html; charset=utf-8", len(page))
-                self.wfile.write(page)
-            elif self.path == "/health":
+            path = self.path.split("?")[0]
+            if path == "/api/documents":
+                self._send(200, {"documents": app.list_documents()})
+            elif path == "/api/specs":
+                self._send(200, {"specs": app.list_specs()})
+            elif path == "/api/audit":
+                from urllib.parse import parse_qs, urlparse
+                limit = int(parse_qs(urlparse(self.path).query)
+                            .get("limit", ["50"])[0])
+                entries = app.audit.entries()[-max(1, min(limit, 500)):]
+                self._send(200, {"entries": entries,
+                                 "total": len(app.audit)})
+            elif path.strip("/") in PAGES:
+                if not self._static(PAGES[path.strip("/")]):
+                    self._send(404, {"error": "page not found"})
+            elif path.startswith("/assets/"):
+                if not self._static(path.lstrip("/")):
+                    self._send(404, {"error": "asset not found"})
+            elif path == "/health":
                 self._send(200, {"status": "ok", "documents": len(app.index),
                                  "specs": len(app.specguard.specs),
                                  "audit_entries": len(app.audit),
                                  "llm_configured": rephraser.configured})
-            elif self.path == "/audit/verify":
+            elif path == "/audit/verify":
                 self._send(200, app.verify_audit())
             else:
-                self._send(404, {"error": f"no such route: {self.path}"})
+                self._send(404, {"error": f"no such route: {path}"})
 
         def do_POST(self):  # noqa: N802
             if not self._gate():
@@ -120,6 +152,13 @@ def make_handler(app: VeriTrace, limiter: RateLimiter | None = None):
                     self._send(200, result)
                 elif self.path == "/agents/schedule/assess":
                     self._send(200, app.schedule_sentry.assess(body["activities"]))
+                elif self.path == "/api/documents":
+                    self._send(201, app.add_document(
+                        body.get("title", ""), body.get("source", ""),
+                        body.get("text", "")))
+                elif self.path == "/api/commissioning":
+                    self._send(200, app.commissioning.sequence(
+                        app.specguard.specs, body["equipment"]))
                 elif self.path == "/agents/supply/impact":
                     self._send(200, app.supply_chain_eye.impact(
                         body["graph"], body["disrupted"]))

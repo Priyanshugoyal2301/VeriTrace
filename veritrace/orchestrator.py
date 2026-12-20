@@ -26,6 +26,8 @@ class VeriTrace:
         self.commissioning = CommissioningCopilot(self.audit)
         self.brain = ProjectBrain(self.audit, self.index)
         self.data_dir = Path(data_dir)
+        self._documents: dict[str, Document] = {}
+        self._doc_counter = 0
 
     # ------------------------------------------------------------ bootstrap
     def load_seed_data(self) -> dict:
@@ -34,6 +36,8 @@ class VeriTrace:
         loaded_specs = self.specguard.load_specs(specs["specs"])
         loaded_docs = self.index.add_many(
             [Document(**d) for d in docs["documents"]])
+        for d in docs["documents"]:
+            self._documents[d["doc_id"]] = Document(**d)
         self.audit.append("veritrace.seed_loaded",
                           {"specs": loaded_specs, "documents": loaded_docs})
         return {"specs": loaded_specs, "documents": loaded_docs}
@@ -57,6 +61,30 @@ class VeriTrace:
                              f"expected one of {sorted(routes)}")
         self.audit.append("orchestrator.route", {"kind": kind})
         return {"kind": kind, "result": routes[kind]()}
+
+    # ------------------------------------------------------------ documents
+    def list_documents(self) -> list[dict]:
+        return [{"doc_id": d.doc_id, "title": d.title, "source": d.source,
+                 "text": d.text} for d in self._documents.values()]
+
+    def add_document(self, title: str, source: str, text: str) -> dict:
+        if not title.strip() or not text.strip():
+            raise ValueError("title and text are required")
+        self._doc_counter += 1
+        doc_id = f"DOC-USER-{self._doc_counter:03d}"
+        doc = Document(doc_id=doc_id, title=title.strip(),
+                       source=source.strip() or "user upload", text=text.strip())
+        self._documents[doc_id] = doc
+        self.index.add(doc)  # live: searchable immediately
+        self.audit.append("documents.add", {"doc_id": doc_id, "title": doc.title})
+        return {"doc_id": doc_id, "documents": len(self._documents)}
+
+    def list_specs(self) -> list[dict]:
+        return [{"spec_id": s.spec_id, "equipment": s.equipment,
+                 "parameter": s.parameter, "operator": s.operator,
+                 "threshold": s.threshold, "unit": s.unit,
+                 "severity": s.severity, "citation": s.citation}
+                for s in self.specguard.specs]
 
     def verify_audit(self) -> dict:
         return self.audit.verify()
