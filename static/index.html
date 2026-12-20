@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VeriTrace — Auditable Multi-Agent Retrieval</title>
+<style>
+  :root{--bg:#0b1020;--card:#131a30;--line:#24304f;--text:#e8ecf6;--muted:#9aa7c4;
+        --accent:#4f8cff;--ok:#2fbf71;--bad:#ff5c5c;--warn:#ffb020}
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+    background:radial-gradient(1000px 500px at 80% -10%,#1b2a52 0,var(--bg) 55%);color:var(--text)}
+  header{max-width:1080px;margin:0 auto;padding:48px 20px 8px}
+  h1{font-size:42px;margin:0;letter-spacing:-.5px} h1 span{color:var(--accent)}
+  .tag{color:var(--muted);font-size:17px;max-width:760px;line-height:1.55}
+  .stats{display:flex;gap:12px;flex-wrap:wrap;margin:20px 0}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 18px}
+  .stat b{font-size:20px;display:block}.stat small{color:var(--muted)}
+  main{max-width:1080px;margin:0 auto;padding:12px 20px 60px;display:grid;
+    grid-template-columns:1fr 1fr;gap:18px}
+  @media(max-width:820px){main{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px}
+  .card h2{margin:0 0 6px;font-size:19px}.card p{color:var(--muted);line-height:1.5;margin:0 0 14px}
+  input,textarea{width:100%;background:#0d1428;border:1px solid var(--line);color:var(--text);
+    border-radius:10px;padding:11px 13px;font-size:15px;margin-bottom:10px}
+  button{background:var(--accent);color:#fff;border:0;border-radius:10px;padding:11px 18px;
+    font-size:15px;font-weight:600;cursor:pointer} button:hover{filter:brightness(1.12)}
+  button.ghost{background:transparent;border:1px solid var(--line);color:var(--text)}
+  .out{margin-top:14px;font-size:14.5px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+  .cite{border-left:3px solid var(--accent);padding:6px 12px;margin:10px 0;color:var(--muted)}
+  .cite b{color:var(--text)} .pass{color:var(--ok)} .fail{color:var(--bad)} .warn{color:var(--warn)}
+  code{background:#0d1428;border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:13px}
+  footer{max-width:1080px;margin:0 auto;padding:0 20px 40px;color:var(--muted);font-size:14px}
+  .agents{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;grid-column:1/-1}
+  .agent{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .agent b{display:block;margin-bottom:5px}.agent span{color:var(--muted);font-size:13.5px;line-height:1.5}
+</style>
+</head>
+<body>
+<header>
+  <h1>Veri<span>Trace</span></h1>
+  <p class="tag">Auditable multi-agent retrieval for infrastructure decisions.
+  Every answer carries citations. Every agent decision is SHA-256 hash-chained.
+  Nothing has to be taken on trust.</p>
+  <div class="stats">
+    <div class="stat"><b id="s-docs">–</b><small>documents indexed</small></div>
+    <div class="stat"><b id="s-specs">–</b><small>specs enforced</small></div>
+    <div class="stat"><b id="s-audit">–</b><small>audit entries</small></div>
+    <div class="stat"><b>0</b><small>dependencies</small></div>
+  </div>
+</header>
+<main>
+  <section class="card">
+    <h2>🧠 ProjectBrain — ask with citations</h2>
+    <p>Extractive Q&amp;A over the project corpus. If the corpus has no answer,
+    it refuses instead of guessing.</p>
+    <input id="q" value="What is the THDi limit for the UPS and why does it matter?">
+    <button onclick="ask()">Ask</button>
+    <div class="out" id="ask-out"></div>
+  </section>
+  <section class="card">
+    <h2>🛡️ SpecGuard — check a vendor submittal</h2>
+    <p>UPS-A1 against the spec corpus. Try runtime 8 min to see dispatch block.</p>
+    <label>Battery runtime (min) <input id="runtime" type="number" value="12"></label>
+    <label>THDi (%) <input id="thdi" type="number" value="8"></label>
+    <label>Efficiency (%) <input id="eff" type="number" value="96.5"></label>
+    <button onclick="check()">Run compliance check</button>
+    <div class="out" id="check-out"></div>
+  </section>
+  <section class="card">
+    <h2>🔗 Audit chain</h2>
+    <p>Every decision above was hash-chained. Verify the whole chain —
+    any tampering is detected and located.</p>
+    <button onclick="verify()">Verify audit chain</button>
+    <button class="ghost" onclick="health()">Refresh stats</button>
+    <div class="out" id="verify-out"></div>
+  </section>
+  <section class="card">
+    <h2>⚙️ API</h2>
+    <p>Same service, REST endpoints:</p>
+    <p><code>POST /ask</code> <code>POST /agents/specguard/check</code><br>
+    <code>POST /agents/schedule/assess</code> <code>POST /agents/supply/impact</code><br>
+    <code>GET /audit/verify</code> <code>GET /health</code></p>
+    <p>Write endpoints accept an <code>X-API-Key</code> when
+    <code>VERITRACE_API_KEY</code> is configured; rate limiting and
+    security headers are always on.</p>
+  </section>
+  <div class="agents">
+    <div class="agent"><b>SpecGuard</b><span>Submittals vs spec corpus; critical failures block dispatch.</span></div>
+    <div class="agent"><b>ScheduleSentry</b><span>Slip-risk scoring with explicit reasons.</span></div>
+    <div class="agent"><b>SupplyChainEye</b><span>Supplier-graph disruption impact paths.</span></div>
+    <div class="agent"><b>CommissioningCopilot</b><span>Ordered test sequences, halt on critical fail.</span></div>
+    <div class="agent"><b>ProjectBrain</b><span>Citation-grounded answers, or an honest refusal.</span></div>
+  </div>
+</main>
+<footer>Built by Priyanshu Goyal for 3SVK Season 4 · Team MahaDevs (ID 118) ·
+Extends AEGIS-EPC + prism · MIT licensed</footer>
+<script>
+const $=id=>document.getElementById(id);
+async function post(path,body){const r=await fetch(path,{method:'POST',
+  headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  return r.json();}
+async function health(){const h=await (await fetch('/health')).json();
+  $('s-docs').textContent=h.documents;$('s-specs').textContent=h.specs;
+  $('s-audit').textContent=h.audit_entries;}
+async function ask(){$('ask-out').textContent='Searching corpus…';
+  const d=await post('/ask',{question:$('q').value});
+  let html=d.grounded?escapeHtml(d.answer):'<span class="warn">'+escapeHtml(d.answer)+'</span>';
+  for(const c of d.citations)html+='<div class="cite"><b>['+c.doc_id+'] '+escapeHtml(c.title)+
+    '</b> · '+escapeHtml(c.source)+' · score '+c.score+'<br>'+escapeHtml(c.snippet)+'</div>';
+  html+='<br><small>evidence <code>'+d.evidence_hash.slice(0,16)+'…</code></small>';
+  $('ask-out').innerHTML=html;health();}
+async function check(){$('check-out').textContent='Checking…';
+  const d=await post('/agents/specguard/check',{submittal_id:'SUB-UPS-001',
+    equipment_tag:'UPS-A1',vendor:'VendorCo',received_on:'2026-12-20',
+    parameters:{battery_runtime_min:+$('runtime').value,thdi_pct:+$('thdi').value,
+      efficiency_pct:+$('eff').value,output_voltage_deviation_pct:0.8}});
+  let html='';
+  for(const f of d.findings){const cls=f.status==='pass'?'pass':'fail';
+    html+='<div><span class="'+cls+'">'+(f.status==='pass'?'✅':'❌')+' '+f.status.toUpperCase()+
+      (f.severity?' ('+f.severity+')':'')+'</span> '+f.parameter+': submitted '+f.submitted+
+      ', required '+f.requirement+' — <i>'+escapeHtml(f.citation)+'</i></div>';}
+  html+='<br><b>'+(d.summary.block_dispatch?
+    '<span class="fail">⛔ Dispatch BLOCKED — critical failure</span>':
+    '<span class="pass">Dispatch not blocked</span>')+'</b> · '+
+    JSON.stringify(d.summary.by_status);
+  $('check-out').innerHTML=html;health();}
+async function verify(){const d=await (await fetch('/audit/verify')).json();
+  $('verify-out').innerHTML=d.chain_valid?
+    '<span class="pass">✅ Chain valid</span> · '+d.entries+' entries<br>head <code>'+
+      d.head_hash.slice(0,32)+'…</code>':
+    '<span class="fail">❌ Chain broken at seq '+d.broken_at_seq+': '+d.reason+'</span>';
+  health();}
+function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
+  '"':'&quot;',"'":'&#39;'}[c]));}
+health();
+</script>
+</body>
+</html>
