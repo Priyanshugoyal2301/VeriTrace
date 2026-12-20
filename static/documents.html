@@ -36,6 +36,17 @@
     <button id="add-btn" type="button">Add document to corpus</button>
     <div id="add-out" aria-live="polite"></div>
   </section>
+
+  <section class="glass panel">
+    <h2>Classify a document</h2>
+    <p class="muted">A Naive Bayes model trained from scratch on 60 labelled
+    examples routes text to a discipline. Paste a submittal summary and see
+    where it lands, with probabilities for every category.</p>
+    <label>Document text<textarea id="cls-text"
+      placeholder="UPS THDi measured 8 percent, battery runtime 12 minutes"></textarea></label>
+    <button id="cls-btn" type="button">Classify document</button>
+    <div id="cls-out" aria-live="polite"></div>
+  </section>
 </main>
 <footer id="site-footer"></footer>
 <script src="assets/app.js"></script>
@@ -113,6 +124,23 @@ document.getElementById("add-btn").addEventListener("click", async function () {
   btn.disabled = false;
 });
 load();
+
+document.getElementById("cls-btn").addEventListener("click", function () {
+  var out = document.getElementById("cls-out");
+  var text = document.getElementById("cls-text").value.trim();
+  if (!text) { out.innerHTML = '<p class="muted">Paste some text first.</p>'; return; }
+  VT.postJSON("/api/classify", { text: text }).then(function (r) {
+    var rows = Object.keys(r.probabilities).map(function (k) {
+      var pct = Math.round(r.probabilities[k] * 100);
+      return '<div class="heat-row"><span>' + VT.esc(k) + '</span>' +
+        '<span class="heat-cell" style="background:' + VT.heatColor(r.probabilities[k]) +
+        ';width:' + Math.max(pct, 2) + '%"></span><span>' + pct + '%</span></div>';
+    }).join("");
+    out.innerHTML = '<p><strong>' + VT.esc(r.category) + '</strong> · ' +
+      Math.round(r.confidence * 100) + '% confidence · ' + VT.esc(r.model) +
+      '</p>' + rows;
+  }).catch(function (e) { out.innerHTML = '<p class="muted">' + VT.esc(e.message) + '</p>'; });
+});
 </script>
 </body>
 </html>
