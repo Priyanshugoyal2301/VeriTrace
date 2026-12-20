@@ -121,3 +121,30 @@ class TestDocumentsApi(unittest.TestCase):
     def test_list_specs_covers_all_equipment(self):
         equipment = {s["equipment"] for s in self.app.list_specs()}
         self.assertEqual(equipment, {"UPS", "GEN", "CRAH", "PDU", "BAT"})
+
+
+class TestClassifier(unittest.TestCase):
+    def setUp(self):
+        self.app = VeriTrace()
+        self.app.load_seed_data()
+
+    def test_classifies_disciplines(self):
+        cases = {
+            "UPS THDi distortion battery runtime": "ups-electrical",
+            "generator diesel fuel autonomy tank": "generator",
+            "chiller supply air temperature containment": "cooling",
+            "PDU branch circuit loading breaker": "power-distribution",
+            "critical path float procurement delay": "schedule-supply",
+            "audit trail hash chain compliance evidence": "compliance-audit",
+        }
+        for text, expected in cases.items():
+            self.assertEqual(self.app.classify(text)["category"], expected, text)
+
+    def test_probabilities_sum_to_one(self):
+        result = self.app.classify("UPS battery runtime efficiency")
+        self.assertAlmostEqual(sum(result["probabilities"].values()), 1.0, places=2)
+
+    def test_evaluation_is_measured(self):
+        ev = self.app.classifier_evaluation()
+        self.assertEqual(ev["examples"], 60)
+        self.assertGreater(ev["accuracy"], 0.5)
