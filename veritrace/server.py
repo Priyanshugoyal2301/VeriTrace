@@ -29,10 +29,13 @@ from .orchestrator import VeriTrace
 from .security import RateLimiter, api_key_ok, auth_required_for
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
-PAGES = {"": "index.html", "brain": "brain.html", "specguard": "specguard.html",
-         "schedule": "schedule.html", "supply": "supply.html",
-         "commissioning": "commissioning.html", "audit": "audit.html",
-         "documents": "documents.html", "about": "about.html"}
+PAGES = {"": "index.html", "index": "index.html", "brain": "brain.html",
+         "specguard": "specguard.html", "schedule": "schedule.html",
+         "supply": "supply.html", "commissioning": "commissioning.html",
+         "audit": "audit.html", "documents": "documents.html",
+         "about": "about.html"}
+# Pages link to each other as brain.html etc.; accept both forms.
+PAGES.update({f"{name}.html": page for name, page in list(PAGES.items()) if name})
 CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css",
                  ".js": "text/javascript", ".svg": "image/svg+xml",
                  ".png": "image/png", ".ico": "image/x-icon"}
@@ -156,6 +159,8 @@ def make_handler(app: VeriTrace, limiter: RateLimiter | None = None):
                     self._send(201, app.add_document(
                         body.get("title", ""), body.get("source", ""),
                         body.get("text", "")))
+                elif self.path == "/api/classify":
+                    self._send(200, app.classify(body.get("text", "")))
                 elif self.path == "/api/commissioning":
                     self._send(200, app.commissioning.sequence(
                         app.specguard.specs, body["equipment"]))

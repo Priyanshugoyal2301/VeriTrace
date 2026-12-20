@@ -8,6 +8,7 @@ from pathlib import Path
 from .agents import (CommissioningCopilot, ProjectBrain, ScheduleSentry,
                      SpecGuard, SupplyChainEye)
 from .audit import AuditLog
+from .ml import NaiveBayesClassifier, evaluate, load_training
 from .retrieval import BM25Index, Document
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
@@ -27,6 +28,8 @@ class VeriTrace:
         self.brain = ProjectBrain(self.audit, self.index)
         self.data_dir = Path(data_dir)
         self._documents: dict[str, Document] = {}
+        self._classifier: NaiveBayesClassifier | None = None
+        self._training: list[dict] = []
         self._doc_counter = 0
 
     # ------------------------------------------------------------ bootstrap
@@ -85,6 +88,25 @@ class VeriTrace:
                  "threshold": s.threshold, "unit": s.unit,
                  "severity": s.severity, "citation": s.citation}
                 for s in self.specguard.specs]
+
+    # ------------------------------------------------------------ classifier
+    def classify(self, text: str) -> dict:
+        if not text.strip():
+            raise ValueError("text is required")
+        if self._classifier is None:
+            self._training = load_training(self.data_dir)
+            self._classifier = NaiveBayesClassifier().fit(self._training)
+        result = self._classifier.predict(text)
+        result["model"] = "multinomial naive bayes (trained from scratch)"
+        result["training_examples"] = len(self._training)
+        entry = self.audit.append("ml.classify",
+                                  {"category": result["category"],
+                                   "confidence": result["confidence"]})
+        result["evidence_hash"] = entry["hash"]
+        return result
+
+    def classifier_evaluation(self) -> dict:
+        return evaluate(load_training(self.data_dir))
 
     def verify_audit(self) -> dict:
         return self.audit.verify()
