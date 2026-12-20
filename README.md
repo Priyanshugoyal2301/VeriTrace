@@ -19,13 +19,18 @@ Season 4 (R28)** by **Team MahaDevs (ID 118)**, extending two of my earlier buil
 > **Zero dependencies.** Python 3.10+ standard library only — no
 > `pip install`, no model download, no API key. Clone and run.
 
+**Live demo:** https://veritrace-c9mj.onrender.com (free tier — first
+load after idle can take ~50 s) · **Pages:** Dashboard · ProjectBrain ·
+SpecGuard · Schedule · Supply Chain · Commissioning · Documents ·
+Audit · About
+
 ## Quickstart (30 seconds)
 
 ```bash
 git clone https://github.com/Priyanshugoyal2301/VeriTrace
 cd VeriTrace
 python -m veritrace demo        # full worked example, end to end
-python -m unittest discover -s tests   # 24 tests
+python -m unittest discover -s tests   # 27 tests
 ```
 
 Ask the corpus a question:
@@ -114,7 +119,7 @@ flowchart TD
 
 | Claim | Measurement | Reproduce |
 |---|---|---|
-| Test suite | **24 tests, all passing** (agents, retrieval, audit tamper/deletion, persistence, auth, rate limiting) | `python -m unittest discover -s tests` |
+| Test suite | **27 tests, all passing** (agents, retrieval, audit tamper/deletion, persistence, auth, rate limiting) | `python -m unittest discover -s tests` |
 | Retrieval latency | **median 0.057 ms, p95 0.108 ms** over 1,600 queries on the 12-document seed corpus | `python scripts/benchmark.py` |
 | Worked example | 3 pass / 1 major THDi fail, `block_dispatch: false`, chain valid | `python -m veritrace demo` |
 | Audit integrity | Silent edit and entry deletion both detected with location | `tests/test_retrieval_audit.py` |
@@ -142,8 +147,8 @@ itself. Full threat model: [docs/SECURITY.md](docs/SECURITY.md).
 
 One service serves UI + API; `render.yaml` and a `Dockerfile` are in the
 repo. Render/Vercel/Supabase options and verification commands:
-[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Architecture:
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · Research
+notes: [docs/RESEARCH.md](docs/RESEARCH.md).
 
 Optional LLM rephrasing (Adaption Labs or any OpenAI-compatible API) is
 built in behind `ADAPTION_API_KEY` / `LLM_BASE_URL` / `LLM_MODEL`: the
