@@ -5,123 +5,118 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ProjectBrain — VeriTrace</title>
 <link rel="stylesheet" href="assets/app.css">
-<script src="assets/app.js"></script>
 </head>
 <body>
-<header class="nav" id="site-nav"></header>
+<header id="site-nav"></header>
 <main class="wrap">
-  <div class="eyebrow">Agent · ProjectBrain</div>
-  <h1>Ask the corpus.<br><span class="accent">Get citations, not opinions.</span></h1>
-  <p class="lede">Answers are assembled only from retrieved project documents,
-  each claim carrying its source. If nothing relevant is found, ProjectBrain
-  refuses rather than guessing — that refusal is the grounding guarantee.</p>
+  <div class="page-head">
+    <h1>Ask the project a question</h1>
+    <p class="lede">ProjectBrain answers only from the project documents and
+    shows you the pages it used. Start with one of the sample questions, or
+    type your own.</p>
+  </div>
 
-  <section class="block split">
-    <div class="card">
-      <h2>Ask a question</h2>
-      <label>Question
-        <input id="q" type="text"
-          value="What is the THDi limit for the UPS and why does it matter?">
-      </label>
-      <div class="chips" id="chips"></div>
-      <button id="ask-btn">Ask ProjectBrain</button>
-      <div id="ask-out" style="margin-top:18px"></div>
-    </div>
+  <section class="glass panel">
+    <label for="q">Your question</label>
+    <input id="q" type="text" value="What is the THDi limit for the UPS and why does it matter?">
+    <div style="margin:14px 0 4px" id="chips"></div>
+    <button id="ask-btn" type="button">Ask ProjectBrain</button>
+    <div id="out" aria-live="polite"></div>
+  </section>
 
-    <div class="card">
-      <h2>Add a document live</h2>
-      <p>The corpus is a live stream: a document added now is searchable
-      immediately. Add one, then ask about it.</p>
-      <label>Title <input id="d-title" type="text" placeholder="e.g. Site note: chiller vibration"></label>
-      <label>Source <input id="d-source" type="text" placeholder="e.g. Commissioning log, 20 Dec"></label>
-      <label>Text <textarea id="d-text" placeholder="Paste the document text…"></textarea></label>
-      <button id="add-btn" class="ghost">Add to corpus</button>
-      <div id="add-out" style="margin-top:14px"></div>
+  <section class="glass panel">
+    <h2>Add a document, then ask about it</h2>
+    <p class="muted">New documents join the corpus immediately. Add a note,
+    then ask a question only that note can answer.</p>
+    <div class="grid2">
+      <label>Title<input id="doc-title" type="text" placeholder="Chiller sequencing note"></label>
+      <label>Source<input id="doc-source" type="text" placeholder="Commissioning plan, section 4"></label>
     </div>
+    <label>Document text
+      <textarea id="doc-text" placeholder="Chillers stage on at 70 percent load, with lead-lag rotation every week."></textarea></label>
+    <button id="add-btn" type="button" class="ghost">Add document to corpus</button>
+    <div id="add-out" aria-live="polite"></div>
   </section>
 </main>
 <footer id="site-footer"></footer>
+<script src="assets/app.js"></script>
 <script>
-var SUGGESTIONS = [
+var SAMPLES = [
   "What is the THDi limit for the UPS and why does it matter?",
-  "How much battery runtime does Tier III require?",
-  "What happens if a generator fails to start in 10 seconds?",
-  "Why was the vendor THDi deviation request rejected?",
-  "How is schedule float used to flag slip risk?"
+  "How long must the UPS battery run, and what happens if it falls short?",
+  "Why was the vendor THDi deviation rejected?",
+  "What does the audit log protect against?"
 ];
-
-document.addEventListener("DOMContentLoaded", function () {
-  var chips = document.getElementById("chips");
-  SUGGESTIONS.forEach(function (s) {
-    var b = document.createElement("button");
-    b.className = "chip"; b.type = "button"; b.textContent = s;
-    b.addEventListener("click", function () {
-      document.getElementById("q").value = s; ask();
-    });
-    chips.appendChild(b);
+var chips = document.getElementById("chips");
+SAMPLES.forEach(function (q) {
+  var b = document.createElement("button");
+  b.type = "button"; b.className = "chip"; b.textContent = q;
+  b.addEventListener("click", function () {
+    document.getElementById("q").value = q; ask();
   });
-  document.getElementById("ask-btn").addEventListener("click", ask);
-  document.getElementById("q").addEventListener("keydown", function (e) {
-    if (e.key === "Enter") ask();
-  });
-  document.getElementById("add-btn").addEventListener("click", addDocument);
+  chips.appendChild(b);
 });
 
 async function ask() {
-  var out = document.getElementById("ask-out");
+  var out = document.getElementById("out");
   var btn = document.getElementById("ask-btn");
   var question = document.getElementById("q").value.trim();
   if (!question) { VT.showError(out, new Error("Type a question first.")); return; }
   btn.disabled = true; VT.setLoading(out, "Searching the corpus…");
   try {
-    var d = await VT.postJSON("/ask", { question: question, top_k: 3 });
-    var html = "";
+    var d = await VT.postJSON("/ask", { question: question, top_k: 5 });
+    var html = d.grounded
+      ? '<div class="banner ok">Answer grounded in ' + d.citations.length +
+        " document(s) below. Every claim traces to a cited page.</div>"
+      : '<div class="banner warn">Nothing in the corpus answers this, so ' +
+        "ProjectBrain refuses to guess. Add the source document below and ask again.</div>";
     if (d.grounded) {
-      html += '<div class="banner ok">✓ Grounded answer — every claim below is cited.</div>';
-      html += '<p class="answer">' + VT.esc(d.answer) + "</p>";
-    } else {
-      html += '<div class="banner warn">⦸ Not grounded — ProjectBrain refused to guess.</div>';
-      html += '<p class="answer">' + VT.esc(d.answer) + "</p>";
+      html += '<p style="font-size:1.06rem">' + VT.esc(d.answer) + "</p>";
+      var max = Math.max.apply(null, d.citations.map(function (c) { return c.score; })) || 1;
+      html += "<h3>Relevance heatmap</h3>" +
+        '<p class="small muted">Each cell is a retrieved document. Warmer means ' +
+        "it matched your question more strongly.</p>" +
+        '<div class="heat-strip">' + d.citations.map(function (c) {
+          var t = c.score / max;
+          return '<div class="heat-cell" title="' + VT.esc(c.doc_id) + " · score " +
+            VT.esc(c.score) + '" style="background:' + VT.heatColor(t) +
+            '"><span>' + VT.esc(c.doc_id.replace("DOC-", "")) + "</span></div>";
+        }).join("") + "</div>" +
+        '<div class="heat-legend"><span>weak match</span><span class="scale"></span>' +
+        "<span>strong match</span></div>";
+      html += d.citations.map(function (c) {
+        return '<article class="glass cite"><h4>' + VT.esc(c.title) + "</h4>" +
+          '<div class="src">' + VT.esc(c.doc_id) + " · " + VT.esc(c.source) +
+          " · relevance " + VT.esc(c.score) + "</div><p>" +
+          VT.esc(c.snippet) + "</p></article>";
+      }).join("");
     }
-    var max = Math.max.apply(null, d.citations.map(function (c) { return c.score; }).concat([0.0001]));
-    d.citations.forEach(function (c) {
-      var pct = Math.max(4, Math.round(100 * c.score / max));
-      html += '<div class="cite"><div class="head">' +
-        '<span class="docid">[' + VT.esc(c.doc_id) + "]</span>" +
-        "<b>" + VT.esc(c.title) + "</b>" +
-        '<span class="src">' + VT.esc(c.source) + "</span>" +
-        '<span class="score">relevance ' + VT.esc(c.score) +
-        '<span class="bar"><i style="width:' + pct + '%"></i></span></span></div>' +
-        "<p>" + VT.esc(c.snippet) + "</p></div>";
-    });
     html += VT.evidenceLine(d.evidence_hash);
     out.innerHTML = html;
-  } catch (e) {
-    VT.showError(out, e);
-  } finally { btn.disabled = false; }
-}
-
-async function addDocument() {
-  var out = document.getElementById("add-out");
-  var title = document.getElementById("d-title").value.trim();
-  var source = document.getElementById("d-source").value.trim();
-  var text = document.getElementById("d-text").value.trim();
-  if (!title || !text) {
-    VT.showError(out, new Error("Title and text are required."));
-    return;
-  }
-  VT.setLoading(out, "Indexing…");
-  try {
-    var d = await VT.postJSON("/api/documents",
-      { title: title, source: source, text: text });
-    out.innerHTML = '<div class="banner ok">✓ Added as <code>' + VT.esc(d.doc_id) +
-      "</code> — corpus now holds " + VT.esc(d.documents) +
-      " documents. Ask about it above.</div>";
-    document.getElementById("d-title").value = "";
-    document.getElementById("d-source").value = "";
-    document.getElementById("d-text").value = "";
   } catch (e) { VT.showError(out, e); }
+  btn.disabled = false;
 }
+document.getElementById("ask-btn").addEventListener("click", ask);
+document.getElementById("q").addEventListener("keydown", function (e) {
+  if (e.key === "Enter") ask();
+});
+
+document.getElementById("add-btn").addEventListener("click", async function () {
+  var out = document.getElementById("add-out");
+  var btn = this;
+  btn.disabled = true; VT.setLoading(out, "Adding to the corpus…");
+  try {
+    var d = await VT.postJSON("/api/documents", {
+      title: document.getElementById("doc-title").value,
+      source: document.getElementById("doc-source").value,
+      text: document.getElementById("doc-text").value
+    });
+    out.innerHTML = '<div class="banner ok">Added as ' + VT.esc(d.doc_id) +
+      ". The corpus now holds " + VT.esc(d.documents) +
+      " documents. Ask a question about it above.</div>";
+  } catch (e) { VT.showError(out, e); }
+  btn.disabled = false;
+});
 </script>
 </body>
 </html>

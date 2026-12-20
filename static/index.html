@@ -3,165 +3,217 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VeriTrace — Auditable Multi-Agent Retrieval for Infrastructure Decisions</title>
-<meta name="description" content="Five specialised agents check data-centre EPC submittals, schedules and supply chains against cited sources, with every decision SHA-256 hash-chained for replay.">
+<title>VeriTrace — catch the equipment that shouldn't ship</title>
+<meta name="description" content="VeriTrace checks vendor equipment against your project's spec book, answers questions only from your documents with citations, and records every decision in a tamper-proof log.">
 <link rel="stylesheet" href="assets/app.css">
-<script src="assets/app.js"></script>
 </head>
 <body>
-<header class="nav" id="site-nav"></header>
+<header id="site-nav"></header>
 <main class="wrap">
 
-  <section class="hero">
-    <div class="eyebrow">Data-centre EPC · Compliance · Retrieval</div>
-    <h1>Every answer cited.<br>Every decision <span class="accent">hash-chained.</span></h1>
-    <p class="lede">VeriTrace reviews vendor submittals, schedules and supply
-    chains for data-centre construction against the project's own spec corpus.
-    Each finding names its source standard, and each agent decision is written
-    to a tamper-evident audit log — so a compliance call made today can be
-    replayed and verified months later.</p>
-    <div class="cta">
-      <a class="btn" href="specguard.html">Run a compliance check</a>
-      <a class="btn ghost" href="brain.html">Ask the corpus</a>
-      <a class="btn ghost" href="about.html">The research</a>
+  <div class="hero">
+    <div>
+      <h1>Catch the equipment that shouldn't ship.</h1>
+      <p class="lede">VeriTrace checks vendor equipment against your project's
+      spec book, answers questions only from your documents with citations,
+      and records every decision in a tamper-proof log. Built for data-centre
+      construction, where one wrong UPS can move the whole programme.</p>
+      <div class="hero-ctas">
+        <a class="btn" href="specguard.html">Try the live check</a>
+        <a class="btn ghost" href="brain.html">Ask a question</a>
+      </div>
+      <div class="hero-stats" aria-label="Live system statistics">
+        <div><div class="num" id="stat-docs">–</div><div class="lbl">documents in the corpus</div></div>
+        <div><div class="num" id="stat-specs">–</div><div class="lbl">specs enforced</div></div>
+        <div><div class="num" id="stat-audit">–</div><div class="lbl">decisions in the audit log</div></div>
+      </div>
     </div>
-    <div class="stats" id="stats">
-      <div class="stat"><b><span class="dot"></span><span id="s-status">…</span></b><small>service status</small></div>
-      <div class="stat"><b id="s-docs">–</b><small>documents in corpus</small></div>
-      <div class="stat"><b id="s-specs">–</b><small>specs enforced</small></div>
-      <div class="stat"><b id="s-audit">–</b><small>audit entries chained</small></div>
-      <div class="stat"><b>5</b><small>specialised agents</small></div>
+
+    <div class="glass glass-strong submittal" id="hero-card" aria-label="Worked example: a UPS submittal being checked">
+      <div class="scanline" aria-hidden="true"></div>
+      <div class="submittal-head">
+        <span class="equip">UPS-A1 submittal</span>
+        <span class="vendor">VendorCo, received today</span>
+      </div>
+      <div class="spec-row r1">
+        <span class="param">battery_runtime_min<small>required at least 10 min, Uptime Tier III</small></span>
+        <span class="val">12 min</span><span class="stamp pass">Pass</span>
+      </div>
+      <div class="spec-row r2">
+        <span class="param">thdi_pct<small>required at most 5%, IEEE 519-2014</small></span>
+        <span class="val">8%</span><span class="stamp fail">Fail · major</span>
+      </div>
+      <div class="spec-row r3">
+        <span class="param">efficiency_pct<small>required at least 96%, TIA-942-C</small></span>
+        <span class="val">96.5%</span><span class="stamp pass">Pass</span>
+      </div>
+      <div class="spec-row r4">
+        <span class="param">voltage_deviation<small>required at most 1%, IEC 62040-3</small></span>
+        <span class="val">0.8%</span><span class="stamp pass">Pass</span>
+      </div>
+      <div class="dispatch">Dispatch not blocked, but the THDi deviation is caught,
+      cited, and recorded before this unit reaches site.</div>
+      <button class="replay" id="replay" type="button">Replay the check</button>
+    </div>
+  </div>
+
+  <section class="block reveal">
+    <h2>What happens when equipment arrives on paper</h2>
+    <p class="intro">Vendors send submittals: sheets claiming their equipment
+    meets your specifications. Someone has to check every number against the
+    spec book. VeriTrace does that first pass and shows its working.</p>
+    <div class="steps">
+      <div class="step"><div class="n">1</div>
+        <h3>Submit the equipment data</h3>
+        <p>Enter the vendor's numbers, or ask a question about the project.
+        Documents you add are searchable the moment they land.</p></div>
+      <div class="step"><div class="n">2</div>
+        <h3>Checked against the spec book</h3>
+        <p>Every value is compared with the requirement and its standard.
+        Missing values are flagged, never quietly passed.</p></div>
+      <div class="step"><div class="n">3</div>
+        <h3>Decision recorded, verifiable later</h3>
+        <p>Each finding is sealed into a hash-chained log. Months later,
+        anyone can recompute the chain and prove nothing was edited.</p></div>
     </div>
   </section>
 
   <section class="block">
-    <h2>The problem</h2>
-    <p class="lede" style="font-size:16px">A data-centre build runs on thousands of
-    pages nobody fully reads — specs, compliance rules, vendor sheets, RFIs.
-    Three failure modes repeat on every project:</p>
-    <div class="grid c3">
-      <div class="card">
-        <div class="icon">🔍</div>
-        <h3>Exceptions slip through review</h3>
-        <p>A UPS ships with 8% input current distortion against a 5% limit because
-        the deviation was buried in a submittal PDF. SpecGuard checks every
-        parameter against the spec corpus and flags missing values instead of
-        silently passing them.</p>
+    <h2>Five specialists, one record</h2>
+    <p class="intro">Each agent does one job well and writes to the same audit
+    log, so a schedule warning and a spec failure can be traced together.</p>
+
+    <div class="agent-row reveal">
+      <div class="agent-copy">
+        <h3>SpecGuard reads the submittal</h3>
+        <p>It compares each submitted value with the spec corpus and stamps
+        pass or fail, with the standard cited beside every finding. A critical
+        failure blocks dispatch outright.</p>
+        <a class="btn ghost" href="specguard.html">Check a submittal</a>
       </div>
-      <div class="card">
-        <div class="icon">📎</div>
-        <h3>Answers without sources</h3>
-        <p>"Why was this rejected?" needs a clause, not an opinion. ProjectBrain
-        answers only from retrieved documents, cites each claim, and refuses
-        outright when the corpus has nothing relevant.</p>
-      </div>
-      <div class="card">
-        <div class="icon">🗓️</div>
-        <h3>Schedule risk hides in review</h3>
-        <p>Zero-float activities, progress lag and delayed procurement compound
-        quietly. ScheduleSentry scores slip risk with explicit reasons, and
-        SupplyChainEye traces a tier-2 disruption to every affected package.</p>
+      <div class="glass agent-visual lift">
+        <table><tbody>
+          <tr><td class="mono">thdi_pct</td><td>at most 5%</td><td class="mono">8%</td>
+              <td><span class="pill fail">fail · major</span></td></tr>
+          <tr><td class="mono">battery_runtime_min</td><td>at least 10 min</td>
+              <td class="mono">12 min</td><td><span class="pill pass">pass</span></td></tr>
+          <tr><td class="mono">efficiency_pct</td><td>at least 96%</td>
+              <td class="mono">96.5%</td><td><span class="pill pass">pass</span></td></tr>
+        </tbody></table>
       </div>
     </div>
-  </section>
 
-  <section class="block">
-    <h2>How it works</h2>
-    <div class="flow">
-      <div class="step"><b>1 · Ingest</b><span>Specs and project documents enter a live corpus — searchable the moment they land.</span></div>
-      <div class="arrow">→</div>
-      <div class="step"><b>2 · Retrieve</b><span>BM25 retrieval returns evidence with citations, never bare assertions.</span></div>
-      <div class="arrow">→</div>
-      <div class="step"><b>3 · Agents check</b><span>Five agents review submittals, schedules, supply graph and test sequences.</span></div>
-      <div class="arrow">→</div>
-      <div class="step"><b>4 · Audit chain</b><span>Every decision is SHA-256 hash-chained to the one before it.</span></div>
-      <div class="arrow">→</div>
-      <div class="step"><b>5 · Verify</b><span>Anyone can recompute the chain; tampering is detected and located.</span></div>
+    <div class="agent-row flip reveal">
+      <div class="agent-copy">
+        <h3>ProjectBrain answers with receipts</h3>
+        <p>Ask why a limit exists and it answers from the project documents,
+        showing exactly which pages it used. If the corpus has no answer, it
+        says so instead of guessing.</p>
+        <a class="btn ghost" href="brain.html">Ask ProjectBrain</a>
+      </div>
+      <div class="glass agent-visual lift">
+        <p style="margin:0 0 6px"><b>How relevant was each source?</b></p>
+        <div class="heat-strip" id="mini-heat" aria-hidden="true"></div>
+        <p class="small muted" style="margin:26px 0 0">Warmer cells matched your
+        question more strongly. Try it live on the ProjectBrain page.</p>
+      </div>
+    </div>
+
+    <div class="agent-row reveal">
+      <div class="agent-copy">
+        <h3>Schedule and supply, watched together</h3>
+        <p>ScheduleSentry scores which activities are likely to slip and says
+        why. SupplyChainEye traces a single supplier failure through every
+        package that depends on it.</p>
+        <a class="btn ghost" href="schedule.html">See schedule risk</a>
+        <a class="btn ghost" href="supply.html">Trace a disruption</a>
+      </div>
+      <div class="glass agent-visual lift">
+        <p style="margin:0 0 12px"><b>Slip risk right now</b></p>
+        <div id="mini-risk"><span class="spinner"></span>Loading the sample programme…</div>
+      </div>
+    </div>
+
+    <div class="agent-row flip reveal">
+      <div class="agent-copy">
+        <h3>Commissioning, sequenced safely</h3>
+        <p>Test steps are ordered critical-first, and a critical failure halts
+        the sequence. The audit page lets anyone verify the whole decision
+        history in one click.</p>
+        <a class="btn ghost" href="commissioning.html">See a test sequence</a>
+        <a class="btn ghost" href="audit.html">Verify the audit chain</a>
+      </div>
+      <div class="glass agent-visual lift">
+        <div class="chain" aria-hidden="true">
+          <div class="block"><div class="seq">#0</div><div class="ev">specs loaded</div></div>
+          <div class="link"><i></i></div>
+          <div class="block"><div class="seq">#1</div><div class="ev">finding sealed</div></div>
+          <div class="link"><i></i></div>
+          <div class="block"><div class="seq">#2</div><div class="ev">answer cited</div></div>
+        </div>
+        <p class="small muted" style="margin:0">Every block carries the fingerprint
+        of the one before it. Edit history and the chain breaks, visibly.</p>
+      </div>
     </div>
   </section>
 
-  <section class="block">
-    <h2>The five agents</h2>
-    <div class="grid c5">
-      <a class="card" href="specguard.html">
-        <div class="icon">🛡️</div><h3>SpecGuard</h3>
-        <p>Vendor submittals checked parameter-by-parameter against the spec corpus. Critical failures block dispatch.</p>
-        <span class="go">Check a submittal →</span>
-      </a>
-      <a class="card" href="brain.html">
-        <div class="icon">🧠</div><h3>ProjectBrain</h3>
-        <p>Citation-grounded Q&amp;A over project documents. Grounded answers or an honest refusal — never a guess.</p>
-        <span class="go">Ask a question →</span>
-      </a>
-      <a class="card" href="schedule.html">
-        <div class="icon">📅</div><h3>ScheduleSentry</h3>
-        <p>Slip-risk scoring from float, progress lag and procurement status, with reasons for every flag.</p>
-        <span class="go">Assess a schedule →</span>
-      </a>
-      <a class="card" href="supply.html">
-        <div class="icon">🔗</div><h3>SupplyChainEye</h3>
-        <p>Disruption impact propagated through the supplier graph, with the dependency path to each package.</p>
-        <span class="go">Trace an impact →</span>
-      </a>
-      <a class="card" href="commissioning.html">
-        <div class="icon">✅</div><h3>CommissioningCopilot</h3>
-        <p>Specs turned into an ordered test sequence — critical checks first, halt on critical failure.</p>
-        <span class="go">Build a sequence →</span>
-      </a>
-    </div>
+  <section class="block reveal">
+    <h2>Trust you can recompute</h2>
+    <p class="intro">Can citation grounding plus a tamper-evident audit trail
+    make automated review trustworthy enough for compliance work, without
+    slowing it down? That is the research question VeriTrace tests. Design
+    decisions, honest limitations and the roadmap are on the About page.</p>
+    <a class="btn" href="about.html">Read how it works</a>
   </section>
-
-  <section class="block split">
-    <div class="card">
-      <div class="eyebrow">Worked example</div>
-      <h2>The UPS that almost shipped</h2>
-      <p>VendorCo submits UPS-A1: battery runtime 12&nbsp;min, <b>THDi 8%</b>,
-      efficiency 96.5%. SpecGuard catches the distortion deviation before the
-      equipment reaches site:</p>
-      <div class="table-wrap"><table>
-        <thead><tr><th>Parameter</th><th>Required</th><th>Submitted</th><th>Result</th></tr></thead>
-        <tbody>
-          <tr><td>battery_runtime_min</td><td>≥ 10 min</td><td>12</td><td><span class="pill pass">pass</span></td></tr>
-          <tr><td>thdi_pct</td><td>≤ 5 %</td><td>8</td><td><span class="pill fail">fail · major</span></td></tr>
-          <tr><td>efficiency_pct</td><td>≥ 96 %</td><td>96.5</td><td><span class="pill pass">pass</span></td></tr>
-        </tbody>
-      </table></div>
-      <p style="margin-top:14px">Dispatch is not blocked — no <i>critical</i> failure —
-      but the deviation is caught, cited to IEEE 519-2014, and hash-chained.
-      Drop runtime to 8 minutes and dispatch blocks.</p>
-      <a class="btn" href="specguard.html">Reproduce it live</a>
-    </div>
-    <div class="card">
-      <div class="eyebrow">Research framing</div>
-      <h2>Trust you can recompute</h2>
-      <p>Can citation grounding plus a tamper-evident audit trail make
-      multi-agent retrieval trustworthy enough for compliance-heavy engineering
-      workflows — where a wrong answer ships non-compliant equipment to site —
-      without giving up interactive latency?</p>
-      <p>VeriTrace is the testbed: extractive answers, explicit scoring models,
-      and an audit chain anyone can verify. Design decisions, limitations and
-      roadmap are documented honestly.</p>
-      <a class="btn ghost" href="about.html">Read the research notes</a>
-      <a class="btn ghost" href="audit.html">Inspect the audit chain</a>
-    </div>
-  </section>
-
 </main>
 <footer id="site-footer"></footer>
+<script src="assets/app.js"></script>
 <script>
-document.addEventListener("DOMContentLoaded", async function () {
-  try {
-    var h = await VT.getJSON("/health");
-    document.getElementById("s-status").textContent = h.status;
-    document.getElementById("s-docs").textContent = h.documents;
-    document.getElementById("s-specs").textContent = h.specs;
-    document.getElementById("s-audit").textContent = h.audit_entries;
-  } catch (e) {
-    document.getElementById("s-status").textContent = "waking…";
-    document.getElementById("stats").insertAdjacentHTML("afterend",
-      '<div class="banner warn">⚠ ' + VT.esc(e.message) + "</div>");
+(function () {
+  var card = document.getElementById("hero-card");
+  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function play() {
+    if (reduced) { card.classList.add("settled"); return; }
+    card.classList.remove("playing", "settled");
+    void card.offsetWidth;
+    card.classList.add("playing");
   }
-});
+  document.getElementById("replay").addEventListener("click", play);
+  play();
+
+  var heat = document.getElementById("mini-heat");
+  [0.95, 0.72, 0.48, 0.3, 0.18].forEach(function (t, i) {
+    var cell = document.createElement("div");
+    cell.className = "heat-cell";
+    cell.style.background = VT.heatColor(t);
+    cell.innerHTML = "<span>doc " + (i + 1) + "</span>";
+    heat.appendChild(cell);
+  });
+
+  VT.getJSON("/health").then(function (h) {
+    VT.countUp(document.getElementById("stat-docs"), h.documents);
+    VT.countUp(document.getElementById("stat-specs"), h.specs);
+    VT.countUp(document.getElementById("stat-audit"), h.audit_entries);
+  }).catch(function () { /* stats stay as dashes */ });
+
+  var SAMPLE = [
+    { name: "UPS installation Hall A", float_days: 0, planned_pct: 80, actual_pct: 55, procurement: "delayed" },
+    { name: "Generator delivery", float_days: 3, planned_pct: 100, actual_pct: 70, procurement: "delayed" },
+    { name: "CRAH commissioning", float_days: 12, planned_pct: 40, actual_pct: 38, procurement: "delivered" }
+  ];
+  VT.postJSON("/agents/schedule/assess", { activities: SAMPLE }).then(function (d) {
+    document.getElementById("mini-risk").innerHTML = d.activities.map(function (a) {
+      return '<div style="display:flex;gap:12px;align-items:center;margin:10px 0">' +
+        '<span style="flex:0 0 46%">' + VT.esc(a.activity) + '</span>' +
+        '<span class="bar" style="flex:1"><i class="' + VT.esc(a.risk_level) +
+        '" style="width:' + Math.round(a.risk_score * 100) + '%"></i></span>' +
+        VT.pill(a.risk_level) + "</div>";
+    }).join("");
+  }).catch(function (e) {
+    document.getElementById("mini-risk").innerHTML =
+      '<span class="muted">Live risk preview unavailable right now.</span>';
+  });
+})();
 </script>
 </body>
 </html>

@@ -5,114 +5,114 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Documents — VeriTrace</title>
 <link rel="stylesheet" href="assets/app.css">
-<script src="assets/app.js"></script>
 </head>
 <body>
-<header class="nav" id="site-nav"></header>
+<header id="site-nav"></header>
 <main class="wrap">
-  <div class="eyebrow">Corpus · Documents</div>
-  <h1>The evidence base, <span class="accent">in the open.</span></h1>
-  <p class="lede">Everything ProjectBrain can cite lives here. Browse the corpus,
-  filter it, and add documents live — new entries are indexed immediately and
-  become citable evidence.</p>
+  <div class="page-head">
+    <h1>The documents behind every answer</h1>
+    <p class="lede">This is the corpus ProjectBrain is allowed to use.
+    Search it, read it, and add to it. Matches light up as you type, warmer
+    where the match is stronger.</p>
+  </div>
 
-  <section class="block split">
-    <div>
-      <label>Filter documents
-        <input id="filter" type="search" placeholder="Search title, source or text…">
-      </label>
-      <p class="muted small" id="count-line"></p>
-      <div id="docs" class="grid" style="grid-template-columns:1fr">
-        <p class="muted"><span class="spinner"></span>Loading corpus…</p>
-      </div>
+  <section class="glass panel">
+    <label for="filter">Search the corpus</label>
+    <input id="filter" type="search" placeholder="Try: THDi, generator, audit, float…">
+    <p class="small muted" id="count" style="margin:12px 0 0"></p>
+    <div id="docs" style="margin-top:16px" aria-live="polite"></div>
+  </section>
+
+  <section class="glass panel">
+    <h2>Add a document</h2>
+    <p class="muted">It becomes searchable immediately, and the addition is
+    recorded in the audit log.</p>
+    <div class="grid2">
+      <label>Title<input id="doc-title" type="text" placeholder="Site instruction 12"></label>
+      <label>Source<input id="doc-source" type="text" placeholder="Issued for construction, rev C"></label>
     </div>
-    <div class="card">
-      <h2>Add a document</h2>
-      <p>Specs, RFI responses, site notes — anything an answer should be able
-      to cite.</p>
-      <label>Title <input id="d-title" type="text" placeholder="e.g. RFI-121: CRAH humidity deviation"></label>
-      <label>Source <input id="d-source" type="text" placeholder="e.g. Project RFI log"></label>
-      <label>Text <textarea id="d-text" placeholder="Paste the document text…"></textarea></label>
-      <button id="add-btn">Add to corpus</button>
-      <div id="add-out" style="margin-top:14px"></div>
-      <p class="small muted" style="margin-top:16px">Then head to
-      <a href="brain.html">ProjectBrain</a> and ask about it — the new document
-      is searchable the moment it lands.</p>
-    </div>
+    <label>Document text<textarea id="doc-text"
+      placeholder="Paste the text ProjectBrain should be able to cite."></textarea></label>
+    <button id="add-btn" type="button">Add document to corpus</button>
+    <div id="add-out" aria-live="polite"></div>
   </section>
 </main>
 <footer id="site-footer"></footer>
+<script src="assets/app.js"></script>
 <script>
-var ALL_DOCS = [];
+var DOCS = [];
 
-document.addEventListener("DOMContentLoaded", function () {
-  document.getElementById("filter").addEventListener("input", render);
-  document.getElementById("add-btn").addEventListener("click", addDocument);
-  loadDocs();
-});
+function highlight(text, query) {
+  var safe = VT.esc(text);
+  if (!query) return safe;
+  var pattern = new RegExp("(" + query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")",
+    "gi");
+  return safe.replace(pattern, "<mark>$1</mark>");
+}
 
-async function loadDocs() {
-  try {
-    var d = await VT.getJSON("/api/documents");
-    ALL_DOCS = d.documents || [];
-    render();
-  } catch (e) {
-    VT.showError(document.getElementById("docs"), e);
-  }
+function matchCount(doc, query) {
+  if (!query) return 0;
+  var hay = (doc.title + " " + doc.source + " " + doc.text).toLowerCase();
+  var needle = query.toLowerCase(), count = 0, at = 0;
+  while ((at = hay.indexOf(needle, at)) >= 0) { count++; at += needle.length; }
+  return count;
 }
 
 function render() {
-  var q = document.getElementById("filter").value.trim().toLowerCase();
-  var docs = ALL_DOCS.filter(function (doc) {
-    if (!q) return true;
-    return (doc.doc_id + " " + doc.title + " " + doc.source + " " + doc.text)
-      .toLowerCase().indexOf(q) >= 0;
-  });
-  document.getElementById("count-line").textContent =
-    "Showing " + docs.length + " of " + ALL_DOCS.length + " documents.";
-  var box = document.getElementById("docs");
-  if (!docs.length) {
-    box.innerHTML = '<div class="card"><p class="muted">No documents match. ' +
-      "Clear the filter or add one.</p></div>";
-    return;
-  }
-  box.innerHTML = docs.map(function (doc) {
-    var preview = doc.text.length > 240 ? doc.text.slice(0, 240) + "…" : doc.text;
-    return '<article class="card doc-card">' +
-      '<div class="cite" style="border:0;background:none;padding:0;margin:0">' +
-      '<div class="head"><span class="docid">[' + VT.esc(doc.doc_id) + "]</span>" +
-      "<b>" + VT.esc(doc.title) + '</b><span class="src">' + VT.esc(doc.source) +
-      "</span></div></div>" +
-      "<p>" + VT.esc(preview) + "</p>" +
-      (doc.text.length > 240
-        ? "<details><summary>Read full text</summary>" +
-          '<div class="full">' + VT.esc(doc.text) + "</div></details>"
-        : "") +
-      "</article>";
-  }).join("");
+  var query = document.getElementById("filter").value.trim();
+  var scored = DOCS.map(function (d) {
+    return { doc: d, hits: matchCount(d, query) };
+  }).filter(function (s) { return !query || s.hits > 0; })
+    .sort(function (a, b) { return b.hits - a.hits; });
+  var max = Math.max.apply(null, scored.map(function (s) { return s.hits; }).concat([1]));
+  document.getElementById("count").textContent = query
+    ? scored.length + " of " + DOCS.length + " documents match “" + query + "”."
+    : DOCS.length + " documents in the corpus.";
+  document.getElementById("docs").innerHTML = scored.length
+    ? scored.map(function (s) {
+        var d = s.doc;
+        var heat = query
+          ? '<div class="heat-strip" style="margin:0 0 26px"><div class="heat-cell" ' +
+            'style="background:' + VT.heatColor(s.hits / max) + '">' +
+            "<span>" + s.hits + " match" + (s.hits === 1 ? "" : "es") + "</span></div></div>"
+          : "";
+        return '<article class="glass doc-card lift">' + heat +
+          "<h3>" + highlight(d.title, query) + "</h3>" +
+          '<div class="small muted">' + VT.esc(d.doc_id) + " · " +
+          highlight(d.source, query) + "</div>" +
+          '<p class="body">' + highlight(d.text, query) + "</p></article>";
+      }).join("")
+    : '<div class="banner warn">No document matches. ProjectBrain would ' +
+      "refuse a question about this too.</div>";
 }
 
-async function addDocument() {
-  var out = document.getElementById("add-out");
-  var title = document.getElementById("d-title").value.trim();
-  var source = document.getElementById("d-source").value.trim();
-  var text = document.getElementById("d-text").value.trim();
-  if (!title || !text) {
-    VT.showError(out, new Error("Title and text are required."));
-    return;
-  }
-  VT.setLoading(out, "Indexing…");
+async function load() {
+  var box = document.getElementById("docs");
+  VT.setLoading(box, "Loading the corpus…");
   try {
-    var d = await VT.postJSON("/api/documents",
-      { title: title, source: source, text: text });
-    out.innerHTML = '<div class="banner ok">✓ Added as <code>' + VT.esc(d.doc_id) +
-      "</code> — corpus now holds " + VT.esc(d.documents) + " documents.</div>";
-    document.getElementById("d-title").value = "";
-    document.getElementById("d-source").value = "";
-    document.getElementById("d-text").value = "";
-    loadDocs();
-  } catch (e) { VT.showError(out, e); }
+    var d = await VT.getJSON("/api/documents");
+    DOCS = d.documents || [];
+    render();
+  } catch (e) { VT.showError(box, e); }
 }
+document.getElementById("filter").addEventListener("input", render);
+document.getElementById("add-btn").addEventListener("click", async function () {
+  var out = document.getElementById("add-out");
+  var btn = this;
+  btn.disabled = true; VT.setLoading(out, "Adding to the corpus…");
+  try {
+    var d = await VT.postJSON("/api/documents", {
+      title: document.getElementById("doc-title").value,
+      source: document.getElementById("doc-source").value,
+      text: document.getElementById("doc-text").value
+    });
+    out.innerHTML = '<div class="banner ok">Added as ' + VT.esc(d.doc_id) +
+      ". Corpus now holds " + VT.esc(d.documents) + " documents.</div>";
+    load();
+  } catch (e) { VT.showError(out, e); }
+  btn.disabled = false;
+});
+load();
 </script>
 </body>
 </html>

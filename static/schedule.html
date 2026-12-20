@@ -3,47 +3,44 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ScheduleSentry — VeriTrace</title>
+<title>Schedule risk — VeriTrace</title>
 <link rel="stylesheet" href="assets/app.css">
-<script src="assets/app.js"></script>
 </head>
 <body>
-<header class="nav" id="site-nav"></header>
+<header id="site-nav"></header>
 <main class="wrap">
-  <div class="eyebrow">Agent · ScheduleSentry</div>
-  <h1>Slip risk, <span class="accent">scored with reasons.</span></h1>
-  <p class="lede">Edit the activity list, then assess. Risk combines remaining
-  float, progress lag against plan, and procurement status — a deterministic,
-  auditable model where every flag explains itself.</p>
+  <div class="page-head">
+    <h1>Which activities will slip?</h1>
+    <p class="lede">ScheduleSentry scores each activity from its spare time
+    (float), how far behind plan it is, and whether its equipment is ordered.
+    Edit the sample programme, then run the assessment.</p>
+  </div>
 
-  <section class="block card">
-    <h2>Activities</h2>
+  <section class="glass panel">
     <div class="table-wrap"><table>
-      <thead><tr><th style="min-width:210px">Activity</th><th>Float (days)</th>
-      <th>Planned %</th><th>Actual %</th><th>Procurement</th><th></th></tr></thead>
+      <thead><tr><th>Activity</th><th>Float (days)</th><th>Planned %</th>
+      <th>Actual %</th><th>Procurement</th><th></th></tr></thead>
       <tbody id="rows"></tbody>
     </table></div>
-    <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap">
-      <button id="assess-btn">Assess slip risk</button>
-      <button id="add-btn" class="ghost">+ Add activity</button>
-      <button id="reset-btn" class="ghost">Reset sample data</button>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:18px">
+      <button id="assess-btn" type="button">Assess slip risk</button>
+      <button id="add-btn" type="button" class="ghost">Add an activity</button>
+      <button id="reset-btn" type="button" class="ghost">Reset to sample</button>
     </div>
-    <div id="out" style="margin-top:18px"></div>
+    <div id="out" aria-live="polite"></div>
   </section>
 
-  <section class="block card">
+  <section class="glass panel">
     <h2>How the score works</h2>
-    <div class="grid c3">
-      <p><b>Float.</b> Zero float = on the critical path (+0.50). Five days or
-      less is low float (+0.30).</p>
-      <p><b>Progress lag.</b> More than 20 points behind plan (+0.30);
-      more than 10 (+0.15).</p>
-      <p><b>Procurement.</b> Delayed or not ordered (+0.20). Score ≥ 0.60 is
-      high risk, ≥ 0.30 medium.</p>
-    </div>
+    <p>Zero float means the activity sits on the critical path: any slip moves
+    the finish date, so it adds the most risk. Falling behind plan and delayed
+    procurement add more. The model is deliberately simple and every flag
+    lists its reasons, so a planner can argue with it in the weekly meeting
+    instead of trusting a black box.</p>
   </section>
 </main>
 <footer id="site-footer"></footer>
+<script src="assets/app.js"></script>
 <script>
 var SAMPLE = [
   { name: "UPS installation Hall A", float_days: 0, planned_pct: 80, actual_pct: 55, procurement: "delayed" },
@@ -67,11 +64,9 @@ function rowHTML(a) {
     '<td><select data-f="procurement">' + options + "</select></td>" +
     '<td><button class="small danger" type="button" onclick="this.closest(\'tr\').remove()">Remove</button></td></tr>';
 }
-
 function renderRows(data) {
   document.getElementById("rows").innerHTML = data.map(rowHTML).join("");
 }
-
 function collect() {
   var activities = [];
   document.querySelectorAll("#rows tr").forEach(function (tr) {
@@ -97,6 +92,7 @@ document.addEventListener("DOMContentLoaded", function () {
     document.getElementById("out").innerHTML = "";
   });
   document.getElementById("assess-btn").addEventListener("click", assess);
+  assess();
 });
 
 async function assess() {
@@ -110,29 +106,52 @@ async function assess() {
   btn.disabled = true; VT.setLoading(out, "Scoring slip risk…");
   try {
     var d = await VT.postJSON("/agents/schedule/assess", { activities: activities });
+    var byName = {};
+    activities.forEach(function (a) { byName[a.name] = a; });
     var high = d.activities.filter(function (a) { return a.risk_level === "high"; }).length;
     var html = high
-      ? '<div class="banner bad">⚠ <b>' + high + " high-risk activit" +
-        (high === 1 ? "y" : "ies") + "</b> — recovery planning needed this week.</div>"
-      : '<div class="banner ok">✓ No high-risk activities.</div>';
-    html += '<div class="table-wrap"><table><thead><tr><th>Activity</th>' +
-      '<th style="min-width:190px">Risk score</th><th>Level</th><th>Reasons</th></tr></thead><tbody>';
-    d.activities.forEach(function (a) {
-      var pct = Math.round(a.risk_score * 100);
-      html += "<tr><td><b>" + VT.esc(a.activity) + '</b></td><td><div style="display:flex;gap:10px;align-items:center">' +
-        '<span class="bar" style="flex:1"><i class="' + VT.esc(a.risk_level) +
-        '" style="width:' + pct + '%"></i></span><span class="mono">' +
-        VT.esc(a.risk_score.toFixed(2)) + "</span></div></td><td>" +
-        VT.pill(a.risk_level) + "</td><td>" +
-        (a.reasons.length ? a.reasons.map(VT.esc).join("; ")
-                          : '<span class="muted">on track</span>') +
-        "</td></tr>";
-    });
-    html += "</tbody></table></div>" + VT.evidenceLine(d.evidence_hash);
+      ? '<div class="banner bad"><b>' + high + " high-risk activit" +
+        (high === 1 ? "y" : "ies") + ".</b> Recovery planning needed this week.</div>"
+      : '<div class="banner ok">No high-risk activities in this programme.</div>';
+
+    html += "<h3>Risk heatmap</h3>" +
+      '<p class="small muted">One cell per activity, coloured by risk score. ' +
+      "The hottest cells deserve the meeting's attention first.</p>" +
+      '<div class="heat-grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">' +
+      d.activities.map(function (a) {
+        var src = byName[a.activity] || {};
+        var lag = (src.planned_pct || 0) - (src.actual_pct || 0);
+        return '<div class="cell" style="background:' + VT.heatColor(a.risk_score) + '">' +
+          "<b>" + VT.esc(a.activity) + "</b>" +
+          "risk " + VT.esc(a.risk_score.toFixed(2)) + " · float " +
+          VT.esc(src.float_days == null ? "?" : src.float_days) + "d · " +
+          (lag > 0 ? VT.esc(lag) + "% behind" : "on plan") + "</div>";
+      }).join("") + "</div>" +
+      '<div class="heat-legend"><span>low risk</span><span class="scale"></span>' +
+      "<span>high risk</span></div>";
+
+    html += '<div class="table-wrap" style="margin-top:22px"><table><thead><tr>' +
+      '<th>Activity</th><th style="min-width:190px">Risk score</th><th>Level</th>' +
+      "<th>Why</th></tr></thead><tbody>" +
+      d.activities.map(function (a) {
+        return "<tr><td><b>" + VT.esc(a.activity) + '</b></td>' +
+          '<td><div style="display:flex;gap:10px;align-items:center">' +
+          '<span class="bar" style="flex:1"><i class="' + VT.esc(a.risk_level) +
+          '" data-w="' + Math.round(a.risk_score * 100) + '"></i></span>' +
+          '<span class="mono">' + VT.esc(a.risk_score.toFixed(2)) + "</span></div></td>" +
+          "<td>" + VT.pill(a.risk_level) + "</td>" +
+          "<td>" + (a.reasons.length ? VT.esc(a.reasons.join("; ")) : "No risk signals") +
+          "</td></tr>";
+      }).join("") + "</tbody></table></div>";
+    html += VT.evidenceLine(d.evidence_hash);
     out.innerHTML = html;
-  } catch (e) {
-    VT.showError(out, e);
-  } finally { btn.disabled = false; }
+    requestAnimationFrame(function () {
+      out.querySelectorAll(".bar i").forEach(function (bar) {
+        bar.style.width = bar.getAttribute("data-w") + "%";
+      });
+    });
+  } catch (e) { VT.showError(out, e); }
+  btn.disabled = false;
 }
 </script>
 </body>

@@ -3,99 +3,92 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Audit Chain — VeriTrace</title>
+<title>Audit chain — VeriTrace</title>
 <link rel="stylesheet" href="assets/app.css">
-<script src="assets/app.js"></script>
 </head>
 <body>
-<header class="nav" id="site-nav"></header>
+<header id="site-nav"></header>
 <main class="wrap">
-  <div class="eyebrow">Trust layer · Audit</div>
-  <h1>Decisions you can <span class="accent">recompute.</span></h1>
-  <p class="lede">Every agent decision is appended to a SHA-256 hash-chained log:
-  each entry stores the previous entry's hash, so editing, deleting or
-  reordering history breaks the chain — and verification reports exactly where.</p>
+  <div class="page-head">
+    <h1>Prove nothing was edited</h1>
+    <p class="lede">Every check, answer and warning is sealed into this log.
+    Each entry carries the fingerprint of the one before it, so changing
+    history breaks the chain. Press verify and watch it recompute.</p>
+  </div>
 
-  <section class="block grid c3">
-    <div class="card"><div class="icon">⛓️</div><h3>Hash chaining</h3>
-      <p>Entry <i>n</i> hashes its payload together with entry <i>n−1</i>'s hash.
-      Change any historical byte and every later hash stops matching.</p></div>
-    <div class="card"><div class="icon">🧾</div><h3>Evidence per finding</h3>
-      <p>SpecGuard findings, answers and assessments each return the hash of
-      their audit entry — a receipt anyone can look up below.</p></div>
-    <div class="card"><div class="icon">🔎</div><h3>Located tampering</h3>
-      <p>Verification recomputes the whole chain and names the first broken
-      sequence number instead of just saying "invalid".</p></div>
+  <section class="glass panel">
+    <button id="verify-btn" type="button">Verify the whole chain</button>
+    <button id="refresh-btn" type="button" class="ghost">Refresh entries</button>
+    <div id="verify-out" aria-live="polite"></div>
+    <div class="chain" id="chain" aria-hidden="true"></div>
   </section>
 
-  <section class="block card">
-    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-      <h2 style="margin:0">Chain verification</h2>
-      <span style="flex:1"></span>
-      <button id="verify-btn">Verify chain</button>
-      <button id="refresh-btn" class="ghost">Refresh entries</button>
-    </div>
-    <div id="verify-out"></div>
-    <p class="muted small" id="total-line" style="margin-top:14px"></p>
-    <div class="table-wrap"><table>
-      <thead><tr><th>Seq</th><th>Time (UTC)</th><th>Event</th>
-      <th>Hash</th><th>Prev hash</th></tr></thead>
-      <tbody id="rows"><tr><td colspan="5" class="muted">
-        <span class="spinner"></span>Loading entries…</td></tr></tbody>
-    </table></div>
+  <section class="glass panel">
+    <h2>Recent entries</h2>
+    <p class="muted">Newest last. Hover a fingerprint to see it in full.</p>
+    <div id="entries" aria-live="polite"></div>
+  </section>
+
+  <section class="glass panel">
+    <h2>How sealing works</h2>
+    <p>When an agent makes a decision, VeriTrace writes one line: what
+    happened, when, and the data behind it. It then fingerprints that line
+    together with the previous entry's fingerprint using SHA-256. Editing,
+    deleting or reordering any old entry changes every fingerprint after it,
+    and verification reports the exact entry where the chain breaks. That is
+    what turns a log file into evidence.</p>
   </section>
 </main>
 <footer id="site-footer"></footer>
+<script src="assets/app.js"></script>
 <script>
-document.addEventListener("DOMContentLoaded", function () {
-  document.getElementById("verify-btn").addEventListener("click", verify);
-  document.getElementById("refresh-btn").addEventListener("click", loadEntries);
-  loadEntries();
-});
-
 async function loadEntries() {
-  var rows = document.getElementById("rows");
+  var box = document.getElementById("entries");
+  VT.setLoading(box, "Loading entries…");
   try {
     var d = await VT.getJSON("/api/audit?limit=50");
-    document.getElementById("total-line").textContent =
-      "Showing " + d.entries.length + " of " + d.total + " entries (newest last).";
-    if (!d.entries.length) {
-      rows.innerHTML = '<tr><td colspan="5" class="muted">No entries yet — ' +
-        "run a check or ask a question and it will be chained here.</td></tr>";
-      return;
-    }
-    rows.innerHTML = d.entries.map(function (e) {
-      return "<tr><td class='mono'>" + VT.esc(e.seq) + "</td><td class='small'>" +
-        VT.esc(String(e.ts).replace("T", " ").slice(0, 19)) + "</td><td>" +
-        VT.pill(e.event, "info") + '</td><td class="mono" title="' + VT.esc(e.hash) +
-        '">' + VT.esc(VT.truncHash(e.hash, 16)) + '</td><td class="mono" title="' +
-        VT.esc(e.prev_hash) + '">' + VT.esc(VT.truncHash(e.prev_hash, 16)) +
-        "</td></tr>";
+    var recent = d.entries.slice(-6);
+    document.getElementById("chain").innerHTML = recent.map(function (e, i) {
+      return (i ? '<div class="link"><i></i></div>' : "") +
+        '<div class="block"><div class="seq">#' + VT.esc(e.seq) + "</div>" +
+        '<div class="ev">' + VT.esc(e.event) + "</div></div>";
     }).join("");
-  } catch (e) {
-    rows.innerHTML = '<tr><td colspan="5">' +
-      '<div class="banner bad">⚠ ' + VT.esc(e.message) + "</div></td></tr>";
-  }
+    box.innerHTML = '<p class="muted">' + VT.esc(d.total) +
+      " entries in total, showing " + d.entries.length + ".</p>" +
+      '<div class="table-wrap"><table><thead><tr><th>#</th><th>When (UTC)</th>' +
+      "<th>Event</th><th>Fingerprint</th><th>Previous</th></tr></thead><tbody>" +
+      d.entries.slice().reverse().map(function (e) {
+        return "<tr><td class=\"mono\">" + VT.esc(e.seq) + "</td>" +
+          '<td class="small">' + VT.esc(String(e.ts).replace("T", " ").slice(0, 19)) + "</td>" +
+          "<td>" + VT.esc(e.event) + "</td>" +
+          '<td class="mono small" title="' + VT.esc(e.hash) + '">' +
+          VT.esc(VT.truncHash(e.hash, 14)) + "</td>" +
+          '<td class="mono small" title="' + VT.esc(e.prev_hash) + '">' +
+          VT.esc(VT.truncHash(e.prev_hash, 14)) + "</td></tr>";
+      }).join("") + "</tbody></table></div>";
+  } catch (e) { VT.showError(box, e); }
 }
 
 async function verify() {
   var out = document.getElementById("verify-out");
   var btn = document.getElementById("verify-btn");
-  btn.disabled = true; VT.setLoading(out, "Recomputing the chain…");
+  btn.disabled = true; VT.setLoading(out, "Recomputing every fingerprint…");
   try {
     var d = await VT.getJSON("/audit/verify");
     out.innerHTML = d.chain_valid
-      ? '<div class="banner ok">✅ <b>Chain valid</b> — ' + VT.esc(d.entries) +
-        ' entries verified. Head hash <code>' + VT.esc(VT.truncHash(d.head_hash, 32)) +
-        "</code></div>"
-      : '<div class="banner bad">❌ <b>Chain broken</b> at seq ' +
-        VT.esc(d.broken_at_seq) + " — " + VT.esc(d.reason) + " (" +
-        VT.esc(d.entries) + " entries checked).</div>";
+      ? '<div class="banner ok"><b>Chain valid.</b> All ' + VT.esc(d.entries) +
+        " entries recompute correctly. Head fingerprint " +
+        '<code title="' + VT.esc(d.head_hash) + '">' +
+        VT.esc(VT.truncHash(d.head_hash, 24)) + "</code></div>"
+      : '<div class="banner bad"><b>Chain broken</b> at entry ' +
+        VT.esc(d.broken_at_seq) + ": " + VT.esc(d.reason) + "</div>";
     loadEntries();
-  } catch (e) {
-    VT.showError(out, e);
-  } finally { btn.disabled = false; }
+  } catch (e) { VT.showError(out, e); }
+  btn.disabled = false;
 }
+document.getElementById("verify-btn").addEventListener("click", verify);
+document.getElementById("refresh-btn").addEventListener("click", loadEntries);
+loadEntries();
 </script>
 </body>
 </html>

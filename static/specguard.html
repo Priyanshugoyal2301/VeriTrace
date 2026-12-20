@@ -5,83 +5,86 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SpecGuard — VeriTrace</title>
 <link rel="stylesheet" href="assets/app.css">
-<script src="assets/app.js"></script>
 </head>
 <body>
-<header class="nav" id="site-nav"></header>
+<header id="site-nav"></header>
 <main class="wrap">
-  <div class="eyebrow">Agent · SpecGuard</div>
-  <h1>Submittal compliance,<br><span class="accent">checked parameter by parameter.</span></h1>
-  <p class="lede">Pick an equipment type — the form is built from the live spec
-  corpus. Every parameter is compared with its requirement and citation;
-  missing values are flagged, and a critical failure blocks dispatch.</p>
+  <div class="page-head">
+    <h1>Check equipment before it ships</h1>
+    <p class="lede">Pick an equipment type, enter the vendor's numbers, and
+    SpecGuard compares each one with the spec book. The sample UPS is loaded
+    for you. Press the check button.</p>
+  </div>
 
-  <section class="block card">
-    <div class="form-grid">
+  <section class="glass panel">
+    <div class="grid3">
       <label>Equipment type
         <select id="equipment">
-          <option value="UPS">UPS — uninterruptible power supply</option>
-          <option value="GEN">GEN — generator</option>
-          <option value="CRAH">CRAH — cooling unit</option>
-          <option value="PDU">PDU — power distribution</option>
-          <option value="BAT">BAT — battery</option>
-        </select>
-      </label>
-      <label>Equipment tag <input id="tag" type="text" value="UPS-A1"></label>
-      <label>Vendor <input id="vendor" type="text" value="VendorCo"></label>
-      <label>Submittal ID <input id="sub-id" type="text" value="SUB-UPS-001"></label>
-      <label>Received on <input id="received" type="date"></label>
+          <option value="UPS" selected>UPS (uninterruptible power)</option>
+          <option value="GEN">Generator</option>
+          <option value="CRAH">CRAH (cooling unit)</option>
+          <option value="PDU">PDU (power distribution)</option>
+          <option value="BAT">Battery</option>
+        </select></label>
+      <label>Equipment tag<input id="tag" type="text" value="UPS-A1"></label>
+      <label>Vendor<input id="vendor" type="text" value="VendorCo"></label>
+      <label>Submittal ID<input id="sub-id" type="text" value="SUB-UPS-001"></label>
+      <label>Received on<input id="received" type="date"></label>
     </div>
-    <h3 style="margin-top:10px">Submitted parameters</h3>
-    <div class="form-grid" id="params">
-      <p class="muted"><span class="spinner"></span>Loading specs…</p>
+    <h3>Vendor's numbers</h3>
+    <p class="small muted">Each field shows what the spec book requires.
+    Leave a field blank and SpecGuard flags it as missing.</p>
+    <div id="params" class="grid2"></div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:8px">
+      <button id="check-btn" type="button">Check against the spec book</button>
+      <button id="demo-btn" type="button" class="ghost">Reload the sample UPS</button>
     </div>
-    <button id="check-btn">Run compliance check</button>
-    <button id="demo-btn" class="ghost">Load the THDi worked example</button>
-    <div id="check-out" style="margin-top:18px"></div>
+    <div id="check-out" aria-live="polite"></div>
   </section>
 </main>
 <footer id="site-footer"></footer>
+<script src="assets/app.js"></script>
 <script>
 var ALL_SPECS = [];
 var TAGS = { UPS: "UPS-A1", GEN: "GEN-1", CRAH: "CRAH-1", PDU: "PDU-1", BAT: "BAT-1" };
 var DEMO = { battery_runtime_min: 12, thdi_pct: 8, efficiency_pct: 96.5,
              output_voltage_deviation_pct: 0.8 };
+var NAMES = {
+  battery_runtime_min: "Battery runtime", thdi_pct: "Input current distortion (THDi)",
+  efficiency_pct: "Efficiency", output_voltage_deviation_pct: "Output voltage deviation",
+  start_time_sec: "Start time", fuel_autonomy_hr: "Fuel autonomy",
+  load_step_pct: "Load step acceptance", supply_air_temp_c: "Supply air temperature",
+  humidity_rh_pct: "Humidity", branch_circuit_loading_pct: "Branch circuit loading",
+  metering_accuracy_pct: "Metering accuracy", design_life_years: "Design life"
+};
 
 document.addEventListener("DOMContentLoaded", async function () {
-  document.getElementById("received").value =
-    new Date().toISOString().slice(0, 10);
+  document.getElementById("received").value = new Date().toISOString().slice(0, 10);
   document.getElementById("equipment").addEventListener("change", buildForm);
   document.getElementById("check-btn").addEventListener("click", runCheck);
   document.getElementById("demo-btn").addEventListener("click", loadDemo);
   try {
     var d = await VT.getJSON("/api/specs");
     ALL_SPECS = d.specs || [];
-    buildForm();
-    loadDemo();
-  } catch (e) {
-    VT.showError(document.getElementById("params"), e);
-  }
+    buildForm(); loadDemo();
+  } catch (e) { VT.showError(document.getElementById("params"), e); }
 });
-
-function specsFor(eq) {
-  return ALL_SPECS.filter(function (s) { return s.equipment === eq; });
-}
 
 function buildForm() {
   var eq = document.getElementById("equipment").value;
   document.getElementById("tag").value = TAGS[eq] || eq + "-1";
-  var specs = specsFor(eq);
+  var specs = ALL_SPECS.filter(function (s) { return s.equipment === eq; });
   var box = document.getElementById("params");
   if (!specs.length) {
     box.innerHTML = '<p class="muted">No specs loaded for ' + VT.esc(eq) + " yet.</p>";
     return;
   }
   box.innerHTML = specs.map(function (s) {
-    return "<label>" + VT.esc(s.parameter) +
-      ' <span class="hint">required ' + VT.esc(s.operator) + " " +
-      VT.esc(s.threshold) + " " + VT.esc(s.unit) + " · " +
-      VT.esc(s.severity) + " · " + VT.esc(s.citation) + "</span>" +
+    var words = s.operator === ">=" ? "at least" : "at most";
+    return "<label>" + VT.esc(NAMES[s.parameter] || s.parameter) +
+      ' <span class="hint">Spec book requires ' + words + " " + VT.esc(s.threshold) +
+      " " + VT.esc(s.unit) + " (" + VT.esc(s.citation) + "). A miss is " +
+      VT.esc(s.severity) + ".</span>" +
       '<input type="number" step="any" data-param="' + VT.esc(s.parameter) +
       '" placeholder="leave blank = missing"></label>';
   }).join("");
@@ -101,50 +104,46 @@ async function runCheck() {
   var btn = document.getElementById("check-btn");
   var parameters = {};
   document.querySelectorAll("#params input[data-param]").forEach(function (input) {
-    if (input.value !== "") {
-      parameters[input.getAttribute("data-param")] = parseFloat(input.value);
-    }
+    if (input.value !== "") parameters[input.getAttribute("data-param")] = parseFloat(input.value);
   });
-  var payload = {
-    submittal_id: document.getElementById("sub-id").value.trim() || "SUB-001",
-    equipment_tag: document.getElementById("tag").value.trim(),
-    vendor: document.getElementById("vendor").value.trim() || "Vendor",
-    received_on: document.getElementById("received").value,
-    parameters: parameters
-  };
-  btn.disabled = true; VT.setLoading(out, "Checking against the spec corpus…");
+  btn.disabled = true; VT.setLoading(out, "Checking every value against the spec book…");
   try {
-    var d = await VT.postJSON("/agents/specguard/check", payload);
+    var d = await VT.postJSON("/agents/specguard/check", {
+      submittal_id: document.getElementById("sub-id").value.trim() || "SUB-001",
+      equipment_tag: document.getElementById("tag").value.trim(),
+      vendor: document.getElementById("vendor").value.trim() || "Vendor",
+      received_on: document.getElementById("received").value,
+      parameters: parameters
+    });
     var s = d.summary;
     var html = s.block_dispatch
-      ? '<div class="banner bad">⛔ <b>Dispatch BLOCKED</b> — ' +
-        VT.esc(s.critical_failures) + " critical failure(s). Equipment must not ship.</div>"
-      : '<div class="banner ok">✓ <b>Dispatch not blocked</b> — no critical failures. ' +
-        "Deviations below are recorded in the audit chain.</div>";
-    html += '<p class="muted">' + VT.esc(s.total) + " specs checked · " +
+      ? '<div class="banner bad"><b>Dispatch blocked.</b> ' + VT.esc(s.critical_failures) +
+        " critical failure(s). This equipment must not ship until it is fixed.</div>"
+      : '<div class="banner ok"><b>Dispatch not blocked.</b> No critical failures. ' +
+        "Any deviations below are recorded in the audit log for the reviewer.</div>";
+    html += '<p class="muted">' + VT.esc(s.total) + " specs checked: " +
       Object.keys(s.by_status).map(function (k) {
         return VT.esc(s.by_status[k]) + " " + VT.esc(k);
-      }).join(" · ") + "</p>";
-    html += '<div class="table-wrap"><table><thead><tr><th>Spec</th><th>Parameter</th>' +
-      "<th>Requirement</th><th>Submitted</th><th>Status</th><th>Severity</th>" +
-      "<th>Citation</th><th>Evidence</th></tr></thead><tbody>";
-    d.findings.forEach(function (f) {
-      html += "<tr><td class='mono'>" + VT.esc(f.spec_id) + "</td><td>" +
-        VT.esc(f.parameter) + "</td><td>" + VT.esc(f.requirement) + "</td><td>" +
-        (f.submitted == null ? '<span class="muted">missing</span>' : VT.esc(f.submitted)) +
-        "</td><td>" + VT.pill(f.status) + "</td><td>" +
-        (f.severity ? VT.pill(f.severity) : '<span class="muted">—</span>') +
-        "</td><td>" + VT.esc(f.citation) + '</td><td class="mono" title="' +
-        VT.esc(f.evidence_hash || "") + '">' + VT.esc(VT.truncHash(f.evidence_hash, 12)) +
-        "</td></tr>";
-    });
-    html += "</tbody></table></div>";
-    html += '<p class="small muted" style="margin-top:12px">Each finding is hash-chained. ' +
-      '<a href="audit.html">Inspect the audit chain →</a></p>';
+      }).join(", ") + ".</p>";
+    html += '<div class="table-wrap"><table><thead><tr><th>Parameter</th>' +
+      "<th>Spec book requires</th><th>Vendor submitted</th><th>Result</th>" +
+      "<th>Standard</th><th>Recorded as</th></tr></thead><tbody>" +
+      d.findings.map(function (f) {
+        return "<tr><td><b>" + VT.esc(NAMES[f.parameter] || f.parameter) +
+          '</b><br><span class="mono small muted">' + VT.esc(f.spec_id) + "</span></td>" +
+          "<td>" + VT.esc(f.requirement) + "</td>" +
+          '<td class="mono">' + (f.submitted == null ? "not provided" : VT.esc(f.submitted)) + "</td>" +
+          "<td>" + VT.pill(f.status) +
+          (f.severity ? " " + VT.pill(f.severity) : "") + "</td>" +
+          "<td>" + VT.esc(f.citation) + "</td>" +
+          '<td class="mono small" title="' + VT.esc(f.evidence_hash) + '">' +
+          VT.esc(VT.truncHash(f.evidence_hash, 12)) + "</td></tr>";
+      }).join("") + "</tbody></table></div>";
+    html += '<p class="small muted" style="margin-top:14px">Each finding is sealed ' +
+      'in the audit log. <a href="audit.html">Verify the chain</a></p>';
     out.innerHTML = html;
-  } catch (e) {
-    VT.showError(out, e);
-  } finally { btn.disabled = false; }
+  } catch (e) { VT.showError(out, e); }
+  btn.disabled = false;
 }
 </script>
 </body>

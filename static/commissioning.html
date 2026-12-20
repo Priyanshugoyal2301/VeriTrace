@@ -3,72 +3,63 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CommissioningCopilot — VeriTrace</title>
+<title>Commissioning sequence — VeriTrace</title>
 <link rel="stylesheet" href="assets/app.css">
-<script src="assets/app.js"></script>
 </head>
 <body>
-<header class="nav" id="site-nav"></header>
+<header id="site-nav"></header>
 <main class="wrap">
-  <div class="eyebrow">Agent · CommissioningCopilot</div>
-  <h1>Test sequences from specs,<br><span class="accent">critical checks first.</span></h1>
-  <p class="lede">Integrated systems testing should discover show-stoppers
-  before it polishes details. CommissioningCopilot orders each equipment
-  type's spec checks by severity and states what happens on failure.</p>
+  <div class="page-head">
+    <h1>Test in the order that keeps people safe</h1>
+    <p class="lede">CommissioningCopilot turns the spec book into a test
+    sequence: critical checks first, and a critical failure halts everything.
+    Pick an equipment type to see its sequence.</p>
+  </div>
 
-  <section class="block card">
-    <div class="form-grid">
+  <section class="glass panel">
+    <div class="grid2" style="align-items:end">
       <label>Equipment type
         <select id="equipment">
-          <option value="UPS">UPS — uninterruptible power supply</option>
-          <option value="GEN">GEN — generator</option>
-          <option value="CRAH">CRAH — cooling unit</option>
-          <option value="PDU">PDU — power distribution</option>
-          <option value="BAT">BAT — battery</option>
-        </select>
-      </label>
-      <label>&nbsp;<button id="seq-btn" style="width:100%">Build test sequence</button></label>
+          <option value="UPS" selected>UPS (uninterruptible power)</option>
+          <option value="GEN">Generator</option>
+          <option value="CRAH">CRAH (cooling unit)</option>
+          <option value="PDU">PDU (power distribution)</option>
+          <option value="BAT">Battery</option>
+        </select></label>
+      <div><button id="seq-btn" type="button">Build the test sequence</button></div>
     </div>
-    <div id="out" style="margin-top:10px"></div>
+    <div id="out" aria-live="polite" style="margin-top:10px"></div>
   </section>
 </main>
 <footer id="site-footer"></footer>
+<script src="assets/app.js"></script>
 <script>
-document.addEventListener("DOMContentLoaded", function () {
-  document.getElementById("seq-btn").addEventListener("click", build);
-  document.getElementById("equipment").addEventListener("change", build);
-  build();
-});
-
 async function build() {
   var out = document.getElementById("out");
   var btn = document.getElementById("seq-btn");
-  var equipment = document.getElementById("equipment").value;
-  btn.disabled = true; VT.setLoading(out, "Sequencing tests for " + equipment + "…");
+  var eq = document.getElementById("equipment").value;
+  btn.disabled = true; VT.setLoading(out, "Ordering the tests…");
   try {
-    var d = await VT.postJSON("/api/commissioning", { equipment: equipment });
+    var d = await VT.postJSON("/api/commissioning", { equipment: eq });
     if (!d.steps.length) {
-      out.innerHTML = '<div class="banner warn">No specs loaded for ' +
-        VT.esc(equipment) + " yet — load specs via SpecGuard first.</div>";
-      return;
+      out.innerHTML = '<div class="banner warn">No specs for ' + VT.esc(eq) + " yet.</div>";
+    } else {
+      out.innerHTML = '<p class="muted">' + d.steps.length + " tests for " +
+        VT.esc(eq) + ", critical first.</p>" +
+        '<div class="timeline">' + d.steps.map(function (s) {
+          return '<div class="tl-step ' + VT.esc(s.severity) + '">' +
+            "<b>Step " + VT.esc(s.step) + ".</b> " + VT.esc(s.test) + " " +
+            VT.pill(s.severity) +
+            '<div class="small muted">' + VT.esc(s.spec_id) + " · " +
+            VT.esc(s.citation) + ". If it fails: " + VT.esc(s.on_fail) + ".</div></div>";
+        }).join("") + "</div>" + VT.evidenceLine(d.evidence_hash);
     }
-    var html = '<p class="muted">' + d.steps.length + " test step(s) for <b>" +
-      VT.esc(d.equipment) + "</b>, ordered critical → major → minor.</p>";
-    html += '<div class="timeline">';
-    d.steps.forEach(function (s) {
-      html += '<div class="t-step ' + VT.esc(s.severity) + '">' +
-        "<h3>Step " + VT.esc(s.step) + " — " + VT.esc(s.test) + " " +
-        VT.pill(s.severity) + "</h3>" +
-        '<p class="small" style="margin:0"><span class="mono">' + VT.esc(s.spec_id) +
-        "</span> · " + VT.esc(s.citation) + " · on fail: <b>" +
-        VT.esc(s.on_fail) + "</b></p></div>";
-    });
-    html += "</div>" + VT.evidenceLine(d.evidence_hash);
-    out.innerHTML = html;
-  } catch (e) {
-    VT.showError(out, e);
-  } finally { btn.disabled = false; }
+  } catch (e) { VT.showError(out, e); }
+  btn.disabled = false;
 }
+document.getElementById("seq-btn").addEventListener("click", build);
+document.getElementById("equipment").addEventListener("change", build);
+build();
 </script>
 </body>
 </html>

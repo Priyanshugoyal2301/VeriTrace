@@ -3,37 +3,34 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SupplyChainEye — VeriTrace</title>
+<title>Supply chain impact — VeriTrace</title>
 <link rel="stylesheet" href="assets/app.css">
-<script src="assets/app.js"></script>
 </head>
 <body>
-<header class="nav" id="site-nav"></header>
+<header id="site-nav"></header>
 <main class="wrap">
-  <div class="eyebrow">Agent · SupplyChainEye</div>
-  <h1>One disrupted supplier.<br><span class="accent">Every affected package, traced.</span></h1>
-  <p class="lede">Long-lead equipment hides tier-2 dependencies. Pick a disrupted
-  node and SupplyChainEye propagates the impact through the supplier graph,
-  showing the exact dependency path to each affected package.</p>
+  <div class="page-head">
+    <h1>If a supplier fails, what else stops?</h1>
+    <p class="lede">Equipment depends on sub-assemblies, which depend on
+    component plants. Pick a disrupted supplier and SupplyChainEye traces
+    every package downstream of it. The battery cell plant is traced for you.</p>
+  </div>
 
-  <section class="block card">
-    <div class="form-grid">
-      <label>Disrupted node
-        <select id="disrupted"></select>
-      </label>
-      <label>&nbsp;<button id="impact-btn" style="width:100%">Trace impact</button></label>
+  <section class="glass panel">
+    <div class="grid2" style="align-items:end">
+      <label>Disrupted supplier or component
+        <select id="disrupted"></select></label>
+      <div><button id="impact-btn" type="button">Trace the impact</button></div>
     </div>
-    <div class="legend">
-      <span><i style="background:#ff5c5c"></i>disrupted / affected</span>
-      <span><i style="background:#4f8cff"></i>equipment package</span>
-      <span><i style="background:#5b6b8c"></i>supplier / component</span>
-      <span>Arrows point from a package to what it depends on.</span>
-    </div>
-    <div class="graph-box" id="graph"></div>
-    <div id="out" style="margin-top:18px"></div>
+    <div class="graph-wrap" id="graph" style="margin-top:18px"></div>
+    <p class="small muted">Reading left to right: halls depend on equipment,
+    equipment depends on sub-assemblies, sub-assemblies depend on component
+    plants. Pulsing red nodes are affected by the disruption.</p>
+    <div id="out" aria-live="polite"></div>
   </section>
 </main>
 <footer id="site-footer"></footer>
+<script src="assets/app.js"></script>
 <script>
 var GRAPH = {
   "Hall-A-Energisation": ["UPS-A1", "GEN-1", "CRAH-1"],
@@ -45,7 +42,6 @@ var GRAPH = {
   "GEN-1": ["Engine-OEM-DE", "Alternator-OEM-CZ"],
   "CRAH-1": ["FanWall-OEM-IT", "Coil-OEM-IN"]
 };
-/* Fixed layout: columns by tier (site → equipment → sub-assembly → component). */
 var POS = {
   "Hall-A-Energisation": [110, 90], "Hall-B-Energisation": [110, 300],
   "UPS-A1": [330, 60], "GEN-1": [330, 190], "CRAH-1": [330, 310],
@@ -76,29 +72,30 @@ function drawGraph() {
       if (!a || !b) return;
       var hot = affectedSet[n] && (affectedSet[dep] || dep === disruptedNode);
       edges += '<line x1="' + (a[0] + 62) + '" y1="' + a[1] + '" x2="' + (b[0] - 66) +
-        '" y2="' + b[1] + '" stroke="' + (hot ? "#ff5c5c" : "#33436b") +
-        '" stroke-width="' + (hot ? 2.4 : 1.4) + '" marker-end="url(#arr' +
+        '" y2="' + b[1] + '" stroke="' + (hot ? "#D92D20" : "#9DB4CC") +
+        '" stroke-width="' + (hot ? 2.6 : 1.4) + '" marker-end="url(#arr' +
         (hot ? "R" : "") + ')"/>';
     });
   });
   allNodes().forEach(function (n) {
     var p = POS[n]; if (!p) return;
     var isHot = n === disruptedNode || affectedSet[n];
-    var fill = isHot ? "#3a1620" : (EQUIPMENT.indexOf(n) >= 0 ? "#16264a" : "#1a2338");
-    var stroke = isHot ? "#ff5c5c" : (EQUIPMENT.indexOf(n) >= 0 ? "#4f8cff" : "#5b6b8c");
+    var fill = isHot ? "#FDECEA" : (EQUIPMENT.indexOf(n) >= 0 ? "#E3EDFC" : "#FFFFFF");
+    var stroke = isHot ? "#D92D20" : (EQUIPMENT.indexOf(n) >= 0 ? "#1D5FD6" : "#8FA6BE");
     var label = n.length > 24 ? n.slice(0, 23) + "…" : n;
-    nodes += '<g><rect x="' + (p[0] - 64) + '" y="' + (p[1] - 17) +
-      '" width="128" height="34" rx="9" fill="' + fill + '" stroke="' + stroke +
-      '" stroke-width="1.6"/><text x="' + p[0] + '" y="' + (p[1] + 4) +
-      '" text-anchor="middle" fill="#e9edf7" font-size="11.5" font-weight="600">' +
+    nodes += '<g' + (isHot ? ' class="node-hot"' : "") + '><rect x="' + (p[0] - 64) +
+      '" y="' + (p[1] - 17) + '" width="128" height="34" rx="9" fill="' + fill +
+      '" stroke="' + stroke + '" stroke-width="1.6"/>' +
+      '<text x="' + p[0] + '" y="' + (p[1] + 4) +
+      '" text-anchor="middle" fill="#12263A" font-size="11.5" font-weight="600">' +
       VT.esc(label) + "</text></g>";
   });
   document.getElementById("graph").innerHTML =
     '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Supplier dependency graph">' +
     '<defs><marker id="arr" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">' +
-    '<path d="M0,0 L7,3 L0,6 z" fill="#33436b"/></marker>' +
+    '<path d="M0,0 L7,3 L0,6 z" fill="#9DB4CC"/></marker>' +
     '<marker id="arrR" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto">' +
-    '<path d="M0,0 L7,3 L0,6 z" fill="#ff5c5c"/></marker></defs>' +
+    '<path d="M0,0 L7,3 L0,6 z" fill="#D92D20"/></marker></defs>' +
     edges + nodes + "</svg>";
 }
 
@@ -110,6 +107,7 @@ document.addEventListener("DOMContentLoaded", function () {
   }).join("");
   drawGraph();
   document.getElementById("impact-btn").addEventListener("click", trace);
+  sel.addEventListener("change", trace);
   trace();
 });
 
@@ -117,7 +115,7 @@ async function trace() {
   var out = document.getElementById("out");
   var btn = document.getElementById("impact-btn");
   disruptedNode = document.getElementById("disrupted").value;
-  btn.disabled = true; VT.setLoading(out, "Propagating impact…");
+  btn.disabled = true; VT.setLoading(out, "Tracing dependencies…");
   try {
     var d = await VT.postJSON("/agents/supply/impact",
       { graph: GRAPH, disrupted: disruptedNode });
@@ -125,24 +123,25 @@ async function trace() {
     d.affected.forEach(function (a) { affectedSet[a.node] = true; });
     drawGraph();
     var html = d.affected.length
-      ? '<div class="banner bad">⚠ Disruption at <b>' + VT.esc(d.disrupted) +
-        "</b> affects <b>" + d.affected.length + " downstream node(s)</b>.</div>"
-      : '<div class="banner ok">✓ Nothing downstream depends on <b>' +
-        VT.esc(d.disrupted) + "</b>.</div>";
+      ? '<div class="banner bad"><b>' + VT.esc(d.disrupted) + " disrupted:</b> " +
+        d.affected.length + " downstream package(s) affected. " +
+        "Alternates need ranking before the delay reaches site.</div>"
+      : '<div class="banner ok">Nothing downstream depends on ' +
+        VT.esc(d.disrupted) + " in this graph.</div>";
     if (d.affected.length) {
-      html += '<div class="table-wrap"><table><thead><tr><th>Affected node</th>' +
-        "<th>Hops</th><th>Dependency path</th></tr></thead><tbody>";
-      d.affected.forEach(function (a) {
-        html += "<tr><td><b>" + VT.esc(a.node) + "</td><td>" + VT.esc(a.hops) +
-          '</td><td class="mono">' + a.path.map(VT.esc).join(" → ") + "</td></tr>";
-      });
-      html += "</tbody></table></div>";
+      html += '<div class="table-wrap"><table><thead><tr><th>Affected package</th>' +
+        "<th>Steps away</th><th>Dependency path</th></tr></thead><tbody>" +
+        d.affected.map(function (a) {
+          return "<tr><td><b>" + VT.esc(a.node) + "</b></td><td>" +
+            VT.esc(a.hops) + "</td><td>" +
+            a.path.map(function (n) { return VT.esc(n); }).join(" → ") +
+            "</td></tr>";
+        }).join("") + "</tbody></table></div>";
     }
     html += VT.evidenceLine(d.evidence_hash);
     out.innerHTML = html;
-  } catch (e) {
-    VT.showError(out, e);
-  } finally { btn.disabled = false; }
+  } catch (e) { VT.showError(out, e); }
+  btn.disabled = false;
 }
 </script>
 </body>
