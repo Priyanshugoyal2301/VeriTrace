@@ -1,0 +1,245 @@
+{
+  "description": "Curated seed training set for the document classifier: 60 labelled snippets, 6 discipline categories.",
+  "examples": [
+    {
+      "label": "ups-electrical",
+      "text": "UPS input current distortion THDi measured 8 percent against limit"
+    },
+    {
+      "label": "ups-electrical",
+      "text": "Battery runtime at full load twelve minutes autonomy requirement"
+    },
+    {
+      "label": "ups-electrical",
+      "text": "UPS efficiency at partial load ninety six percent double conversion"
+    },
+    {
+      "label": "ups-electrical",
+      "text": "Static bypass voltage deviation within one percent tolerance"
+    },
+    {
+      "label": "ups-electrical",
+      "text": "Rectifier harmonic distortion filter sizing for the UPS module"
+    },
+    {
+      "label": "ups-electrical",
+      "text": "Battery string discharge test runtime verification report"
+    },
+    {
+      "label": "ups-electrical",
+      "text": "UPS output voltage regulation and frequency stability check"
+    },
+    {
+      "label": "ups-electrical",
+      "text": "Inverter overload capacity and bypass transfer test results"
+    },
+    {
+      "label": "ups-electrical",
+      "text": "Battery impedance measurement for the UPS autonomy string"
+    },
+    {
+      "label": "ups-electrical",
+      "text": "THDi compliance with IEEE 519 harmonic limits at point of coupling"
+    },
+    {
+      "label": "generator",
+      "text": "Generator start time ten seconds to rated voltage and frequency"
+    },
+    {
+      "label": "generator",
+      "text": "Diesel fuel autonomy seventy two hours base tank capacity"
+    },
+    {
+      "label": "generator",
+      "text": "Generator load bank test step loading acceptance results"
+    },
+    {
+      "label": "generator",
+      "text": "NFPA 110 level one generator start reliability requirements"
+    },
+    {
+      "label": "generator",
+      "text": "Engine alternator sizing for motor starting kVA demand"
+    },
+    {
+      "label": "generator",
+      "text": "Fuel polishing system and day tank level alarm settings"
+    },
+    {
+      "label": "generator",
+      "text": "Generator exhaust silencer attenuation and emissions compliance"
+    },
+    {
+      "label": "generator",
+      "text": "Black start sequence generator paralleling switchgear logic"
+    },
+    {
+      "label": "generator",
+      "text": "Radiator cooling airflow for the standby generator enclosure"
+    },
+    {
+      "label": "generator",
+      "text": "Fuel consumption rate at full load litres per hour calculation"
+    },
+    {
+      "label": "cooling",
+      "text": "CRAH supply air temperature eighteen degrees containment aisle"
+    },
+    {
+      "label": "cooling",
+      "text": "Chiller sequencing lead lag rotation at seventy percent load"
+    },
+    {
+      "label": "cooling",
+      "text": "ASHRAE thermal guidelines recommended inlet temperature envelope"
+    },
+    {
+      "label": "cooling",
+      "text": "Computer room air handler fan wall EC plug fan efficiency"
+    },
+    {
+      "label": "cooling",
+      "text": "Hot aisle containment differential pressure setpoint control"
+    },
+    {
+      "label": "cooling",
+      "text": "Cooling coil valve authority and chilled water flow rate"
+    },
+    {
+      "label": "cooling",
+      "text": "Humidifier dew point control for the data hall environment"
+    },
+    {
+      "label": "cooling",
+      "text": "CRAC unit refrigerant charge and compressor staging report"
+    },
+    {
+      "label": "cooling",
+      "text": "Airflow management blanking panels and perforated tile placement"
+    },
+    {
+      "label": "cooling",
+      "text": "Supply air temperature reset based on rack inlet sensors"
+    },
+    {
+      "label": "power-distribution",
+      "text": "PDU branch circuit loading eighty percent continuous rating"
+    },
+    {
+      "label": "power-distribution",
+      "text": "Busway tap box breaker coordination selective tripping study"
+    },
+    {
+      "label": "power-distribution",
+      "text": "NEC continuous load sizing one hundred twenty five percent rule"
+    },
+    {
+      "label": "power-distribution",
+      "text": "Rack PDU metering accuracy and outlet level monitoring"
+    },
+    {
+      "label": "power-distribution",
+      "text": "Switchboard arc flash incident energy label calculation"
+    },
+    {
+      "label": "power-distribution",
+      "text": "Short circuit fault current rating for distribution panels"
+    },
+    {
+      "label": "power-distribution",
+      "text": "Cable ampacity derating for underfloor power distribution"
+    },
+    {
+      "label": "power-distribution",
+      "text": "Static transfer switch source preference and transfer timing"
+    },
+    {
+      "label": "power-distribution",
+      "text": "Grounding electrode system resistance measurement report"
+    },
+    {
+      "label": "power-distribution",
+      "text": "Power quality metering harmonics at the main distribution board"
+    },
+    {
+      "label": "schedule-supply",
+      "text": "Critical path float erosion on the energisation milestone"
+    },
+    {
+      "label": "schedule-supply",
+      "text": "Long lead equipment procurement delay switchgear delivery risk"
+    },
+    {
+      "label": "schedule-supply",
+      "text": "Schedule slip risk zero float activities progress lag report"
+    },
+    {
+      "label": "schedule-supply",
+      "text": "Supplier factory acceptance test slot booking for transformers"
+    },
+    {
+      "label": "schedule-supply",
+      "text": "Procurement tracker purchase order expediting status update"
+    },
+    {
+      "label": "schedule-supply",
+      "text": "Construction programme recovery plan after material delay"
+    },
+    {
+      "label": "schedule-supply",
+      "text": "Supply chain disruption tier two component shortage impact"
+    },
+    {
+      "label": "schedule-supply",
+      "text": "Lookahead plan weekly work package constraints analysis"
+    },
+    {
+      "label": "schedule-supply",
+      "text": "Milestone delay liquidated damages exposure assessment"
+    },
+    {
+      "label": "schedule-supply",
+      "text": "Logistics plan heavy equipment delivery crane lift schedule"
+    },
+    {
+      "label": "compliance-audit",
+      "text": "Audit trail hash chain verification tamper evidence report"
+    },
+    {
+      "label": "compliance-audit",
+      "text": "Compliance evidence pack for Tier certification documentation"
+    },
+    {
+      "label": "compliance-audit",
+      "text": "RFI response deviation request approval record and signoff"
+    },
+    {
+      "label": "compliance-audit",
+      "text": "Commissioning integrated systems test witness signoff sheet"
+    },
+    {
+      "label": "compliance-audit",
+      "text": "Document control revision history and approval workflow audit"
+    },
+    {
+      "label": "compliance-audit",
+      "text": "Nonconformance report corrective action closure evidence"
+    },
+    {
+      "label": "compliance-audit",
+      "text": "Quality inspection checklist hold point release documentation"
+    },
+    {
+      "label": "compliance-audit",
+      "text": "Traceability matrix requirement verification compliance mapping"
+    },
+    {
+      "label": "compliance-audit",
+      "text": "Change control board decision log and impact assessment"
+    },
+    {
+      "label": "compliance-audit",
+      "text": "Submittal review comments disposition and resubmission record"
+    }
+  ]
+}
