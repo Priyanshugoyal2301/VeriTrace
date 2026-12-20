@@ -151,10 +151,15 @@ repo. Render/Vercel/Supabase options and verification commands:
 notes: [docs/RESEARCH.md](docs/RESEARCH.md) · Full project report:
 [docs/PROJECT_REPORT.md](docs/PROJECT_REPORT.md).
 
-Optional LLM rephrasing (Adaption Labs or any OpenAI-compatible API) is
-built in behind `ADAPTION_API_KEY` / `LLM_BASE_URL` / `LLM_MODEL`: the
-model may only rephrase cited evidence, and output that drops citations
-is discarded. Without a key, answers stay extractive — the tested path.
+**Adaption Labs integration (live in the demo).** ProjectBrain answers
+are rephrased by Adaption's `qwen3.5-397b` model via
+`https://api.prod.adaptionlabs.ai/api/v1` (chat completions, with the
+Responses API as fallback), configured through `ADAPTION_API_KEY` /
+`LLM_BASE_URL` / `LLM_MODEL`. The model may only rephrase cited
+evidence, and output that drops citations is discarded in favour of
+the extractive answer. `GET /api/llm/status` reports the live model
+and last error. Without a key, answers stay extractive — the tested
+path. Account created through the 3SVK Season 4 referral.
 
 ## Limitations (honest)
 
@@ -171,7 +176,7 @@ is discarded. Without a key, answers stay extractive — the tested path.
 ## Roadmap
 
 1. Hybrid retrieval: BM25 + embeddings + reciprocal rank fusion (prism core).
-2. LLM rephrasing layer constrained to cited snippets, with citation
+2. ~~LLM rephrasing layer~~ — done: Adaption `qwen3.5-397b`, citation
    coverage checked before an answer is released.
 3. PDF/DWG spec ingestion; Neo4j-backed supplier graph.
 4. Cloud deployment (container + managed audit store with WORM retention).
